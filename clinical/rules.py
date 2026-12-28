@@ -30,6 +30,7 @@ RULES = {
     "UNIT_SPELLING": ("changed", "Same unit written another way, such as [iU]/L and U/L"),
     "UNIT_CONVERTED": ("changed", "Value converted to the one unit used for this test"),
     "UNIT_LABEL_FIXED": ("changed", "The label does not fit this test (globulin in g/L, eGFR in mL/min). Number kept, label corrected"),
+    "UNIT_LABEL_SWAPPED": ("changed", "The number is only possible in another unit (total protein of 68 marked g/dL is 68 g/L). Converted to the unit used for this test"),
     "PAYLOAD_REMOVED": ("changed", "Raw heart trace or image removed: not a lab value, and could identify a person"),
     "BAD_STOP_DATE": ("changed", "Stop date is impossible or before the start, so it was blanked"),
     "BAD_DEATH_DATE": ("changed", "Death date is impossible or before birth, so it was blanked"),
@@ -37,6 +38,7 @@ RULES = {
     "NO_ENCOUNTER": ("flagged", "Blank visit ID kept as blank: the result is still valid"),
     "AFTER_DEATH": ("flagged", "Dated after death. Kept, because death certificates and late results are normal"),
     "CONFLICTING_RESULT": ("flagged", "Same patient, time and test but different numbers. All kept, we cannot pick one"),
+    "EXTREME_VALUE": ("flagged", "Far above the usual range, but not provably wrong. Kept, so a person can review it"),
     "SAME_DRUG_SAME_START": ("flagged", "Same drug and start time on more than one row, but other columns differ. Kept"),
     "SHARED_SSN": ("flagged", "Two patients share one SSN but are different people. Patient ID is used instead"),
 }

@@ -1,0 +1,31 @@
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: One command on a folder it has never seen
+        run: |
+          python -m clinical sample --data sample --seed 7
+          python -m clinical run --data sample
+          python -m clinical demo
+      - name: No data or secrets in the repository
+        shell: bash
+        run: "! git ls-files | grep -E '\\.(csv|duckdb|key|jsonl|env|pem)$'"

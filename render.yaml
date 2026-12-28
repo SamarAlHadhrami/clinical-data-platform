@@ -1,0 +1,15 @@
+# Free plan. The disk is cleared on every restart, so each start invents new patients (see clinical/hosted.py).
+services:
+  - type: web
+    name: cohortlens
+    runtime: python
+    plan: free
+    branch: enhanced-demo
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m clinical host
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: CLINICAL_MEMORY_LIMIT
+        value: 200MB

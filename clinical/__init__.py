@@ -1,1 +1,3 @@
-"""Mini Clinical Data Platform: raw patient CSVs in, private counts out."""
+"""CohortLens: clean clinical data, private by design."""
+
+__version__ = "2.0.0"

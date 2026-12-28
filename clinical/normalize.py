@@ -22,12 +22,14 @@ def prepare(con, today: date) -> None:
 
     con.execute("CREATE TABLE unit_alias (alias VARCHAR, unit VARCHAR)")
     con.executemany("INSERT INTO unit_alias VALUES (?, ?)", list(CONFIG["unit_aliases"].items()))
-    con.execute("CREATE TABLE lab_rule (code VARCHAR, name VARCHAR, unit VARCHAR, lo DOUBLE, hi DOUBLE, wrong_labels VARCHAR[])")
+    con.execute("""CREATE TABLE lab_rule (code VARCHAR, name VARCHAR, unit VARCHAR, lo DOUBLE, hi DOUBLE, wrong_labels VARCHAR[],
+                   true_unit VARCHAR, review_above DOUBLE)""")
     con.execute("""CREATE TABLE lab_convert (code VARCHAR, from_unit VARCHAR, factor DOUBLE, plus DOUBLE,
                    in_lo DOUBLE, in_hi DOUBLE)""")
     for code, lab in CONFIG["labs"].items():
-        con.execute("INSERT INTO lab_rule VALUES (?, ?, ?, ?, ?, ?)",
-                    [code, lab["name"], lab["unit"], *lab["range"], lab.get("mislabelled_as", [])])
+        con.execute("INSERT INTO lab_rule VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    [code, lab["name"], lab["unit"], *lab["range"], lab.get("mislabelled_as", []),
+                     lab.get("right_label_wrong_scale"), lab.get("review_above")])
         for unit, c in lab.get("convert", {}).items():
             con.execute("INSERT INTO lab_convert VALUES (?, ?, ?, ?, ?, ?)",
                         [code, unit, c["factor"], c["offset"], *c["input_range"]])
@@ -168,23 +170,28 @@ def clean_observations(con) -> None:
     con.execute("""
         CREATE TABLE lab_unit AS
         SELECT code, coalesce(any_value(l.unit), mode(t.unit)) AS standard, any_value(lo) AS lo, any_value(hi) AS hi,
-               any_value(wrong_labels) AS wrong_labels
+               any_value(wrong_labels) AS wrong_labels, any_value(true_unit) AS true_unit,
+               any_value(review_above) AS review_above
         FROM typed_observations t LEFT JOIN lab_rule l USING (code) WHERE is_numeric GROUP BY code""")
     con.execute(f"""
         CREATE TABLE labelled_observations AS
         WITH converted AS (
-            SELECT t.*, u.standard, u.lo, u.hi, p.birth, p.death,
+            SELECT t.*, u.standard, u.lo, u.hi, u.review_above, u.true_unit AS unit_true, p.birth, p.death,
                 CASE WHEN NOT is_numeric THEN 'TEXT'
+                     -- The label is the expected one, but the number only fits the other unit named in rules.json.
+                     WHEN t.unit = u.standard AND u.true_unit IS NOT NULL AND number NOT BETWEEN u.lo AND u.hi
+                          AND number BETWEEN c.in_lo AND c.in_hi THEN 'UNIT_LABEL_SWAPPED'
                      WHEN t.unit = u.standard THEN 'AS_IS'
                      WHEN number BETWEEN c.in_lo AND c.in_hi THEN 'UNIT_CONVERTED'
                      WHEN list_contains(u.wrong_labels, t.unit) AND number BETWEEN u.lo AND u.hi THEN 'UNIT_LABEL_FIXED'
                      WHEN c.from_unit IS NOT NULL OR list_contains(u.wrong_labels, t.unit) THEN 'IMPLAUSIBLE_VALUE'
                      ELSE 'UNKNOWN_UNIT' END AS unit_step,
-                CASE unit_step WHEN 'UNIT_CONVERTED' THEN round(number * c.factor + c.plus, 2) ELSE number END AS value_num
+                CASE WHEN unit_step IN ('UNIT_CONVERTED', 'UNIT_LABEL_SWAPPED') THEN round(number * c.factor + c.plus, 2) ELSE number END AS value_num
             FROM typed_observations t
             LEFT JOIN kept_patients p USING (pid)
             LEFT JOIN lab_unit u ON u.code = t.code
-            LEFT JOIN lab_convert c ON c.code = t.code AND c.from_unit = t.unit
+            LEFT JOIN lab_convert c ON c.code = t.code
+                AND c.from_unit = CASE WHEN t.unit = u.standard THEN u.true_unit ELSE t.unit END
         ), checked AS (
             SELECT r.*, CASE WHEN repeated THEN 'EXACT_DUPLICATE'
                 {_owner_rules('obs_date', 'raw_date')}
@@ -206,6 +213,8 @@ def clean_observations(con) -> None:
     _note(con, "observations", "UNIT_SPELLING", "is_numeric AND raw_unit <> unit")
     _note(con, "observations", "UNIT_CONVERTED", "unit_step = 'UNIT_CONVERTED'")
     _note(con, "observations", "UNIT_LABEL_FIXED", "unit_step = 'UNIT_LABEL_FIXED'")
+    _note(con, "observations", "UNIT_LABEL_SWAPPED", "unit_step = 'UNIT_LABEL_SWAPPED'")
+    _note(con, "observations", "EXTREME_VALUE", "value_num > review_above")
     _note(con, "observations", "PAYLOAD_REMOVED", f"NOT is_numeric AND length(raw_value) > {TEXT_LIMIT}")
     _note(con, "observations", "NO_ENCOUNTER", "encounter IS NULL")
     _note(con, "observations", "AFTER_DEATH", "obs_date > death")

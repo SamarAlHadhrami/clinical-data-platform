@@ -1,4 +1,4 @@
-"""Commands: run, ask, demo, serve. Try: python -m clinical run --data path/to/folder"""
+"""Commands: run, ask, demo, serve, sample, host. Try: python -m clinical run --data path/to/folder"""
 import argparse
 import json
 import sys
@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from .ingest import BadFolder
 from .pipeline import DATABASE, run
 from .privacy import LeakFound
-from .query import Question, SafeCounter
+from .query import HistoryDamaged, Question, SafeCounter
 
 
 def print_report(report: dict) -> None:
@@ -36,22 +36,35 @@ def print_answer(database: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m clinical")
-    parser.add_argument("command", choices=["run", "ask", "demo", "serve"])
-    parser.add_argument("--data", type=Path, help="folder with the four CSV files (for run)")
+    parser.add_argument("command", choices=["run", "ask", "demo", "serve", "sample", "host"])
+    parser.add_argument("--data", type=Path, help="folder with the four CSV files (read by run, written by sample)")
     parser.add_argument("--out", type=Path, default=Path("out"), help="where the private dataset goes")
     parser.add_argument("--private", type=Path, default=Path("private"), help="secret key and question history")
     parser.add_argument("--today", type=date.fromisoformat, help="treat this day as today (YYYY-MM-DD)")
     parser.add_argument("--question", help="JSON question for ask, or leave out for the research question")
+    parser.add_argument("--label", default="Local dataset", help="name of the dataset, shown in CohortLens")
+    parser.add_argument("--seed", type=int, default=1, help="for sample: the same seed gives the same patients")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     try:
         if args.command == "run":
             if not args.data:
                 parser.error("run needs --data")
-            report = run(args.data, args.out, args.private, args.today)
+            report = run(args.data, args.out, args.private, args.today, label=args.label)
             print_report(report)
             print_answer(args.out / DATABASE)
             print(f"Finished in {report['seconds']} seconds. Results are in {args.out}/")
+        elif args.command == "sample":
+            if not args.data:
+                parser.error("sample needs --data")
+            if args.data.exists() and any(args.data.iterdir()):
+                parser.error(f"{args.data} is not empty")
+            from .sample import make_sample
+            truth = make_sample(args.data, args.seed)
+            print(f"Made invented patients in {args.data}. Right answer to the research question: {truth.answer}")
+        elif args.command == "host":
+            from .hosted import serve
+            serve()
         elif args.command == "demo":
             from .badinputs import run_demo
             cases = run_demo(args.out)
@@ -69,7 +82,7 @@ def main() -> int:
             import uvicorn
             from .api import create_app
             uvicorn.run(create_app(args.out, args.private), port=args.port)
-    except (BadFolder, LeakFound, ValidationError, duckdb.IOException) as error:
+    except (BadFolder, LeakFound, HistoryDamaged, ValidationError, duckdb.IOException) as error:
         print(f"Stopped: {error}", file=sys.stderr)
         return 1
     except PermissionError as error:

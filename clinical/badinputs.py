@@ -20,6 +20,26 @@ RESULTS = "bad_input_results.json"
 EXPECTED = 12
 TODAY = date(2026, 1, 1)
 METFORMIN = "24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet"
+# What would go wrong without the check. Shown next to each result.
+WHY = {
+    "Lab result in the wrong unit": "Kept as 48%, it would count as far above 5.7% and add a patient to the answer.",
+    "Impossible date": "Many tools turn 30 February into 1 or 2 March, which invents a date nobody recorded.",
+    "Future date": "It would count as 'after metformin' for ever.",
+    "Unknown patient": "We know no age and no diagnosis for this person, so the record supports no answer.",
+    "Text instead of a number": "Reading 'high' as zero or as a number would be a guess.",
+    "Unknown unit": "A number without a known unit has no meaning.",
+    "Repeated row": "A repeat is not new evidence and would inflate row counts.",
+    "Broken CSV line": "Shifted columns can put one patient's value in another field.",
+    "Another valid unit": "Removing it would lose a real result. Reading 48 as % would be worse.",
+    "Swapped unit label": "68 g/dL of protein is not possible, but 68 g/L is normal. The number shows which part is wrong.",
+    "Answer still correct": "Each trap changes the count if it slips through, so the right count shows that all were caught.",
+    "Two questions that single out one patient": "Both numbers are safe alone. Their difference describes one person.",
+    "Three questions that single out four patients": "No two of these groups are close, so comparing pairs finds nothing. Only adding them up does.",
+    "Restart to clear the memory": "If a restart cleared the memory, waiting for one would defeat the guard.",
+    "Question about one patient": "A count of one confirms something about a real person.",
+    "SQL injection": "If the text ran as SQL, it would match everyone and skip the filters.",
+    "Patient name hidden in a lab result": "Free text can carry names past any column-based rule, so the finished output is searched too.",
+}
 HEADERS = {table: columns.split() for table, columns in COLUMNS.items()}
 
 
@@ -53,6 +73,11 @@ def make_folder(folder: Path, name_in_result: bool = False) -> dict[str, tuple[s
     others = [patient(n, "2001-01-15" if n == 20 else "1960-05-01") for n in range(13, 31)]
     for pid in others:
         hba1c(pid, "5.2")
+    # Everyone has a weight, except four men.
+    for row in rows["patients"]:
+        if not (row[10] == "M" and row[0] in others[-8:]):
+            rows["observations"].append(["2019-04-01T10:00:00Z", row[0], f"visit-w-{row[0]}", "29463-7", "Body Weight", "80", "kg", "numeric"])
+    rows["observations"].append(["2019-04-01T10:00:00Z", others[0], "", "2885-2", "Protein [Mass/volume] in Serum or Plasma", "68", "g/dL", "numeric"])
     hba1c(others[0], "48", trap="wrong_unit")
     hba1c(others[1], "8.0", when="2019-02-30T10:00:00Z", trap="impossible_date")
     hba1c(others[2], "8.0", when="2999-01-01T10:00:00Z", trap="future_date")
@@ -84,7 +109,7 @@ def run_demo(out: Path, log=print) -> list[dict]:
     cases: list[dict] = []
 
     def case(name: str, tried: str, response: str, passed: bool) -> None:
-        cases.append({"name": name, "tried": tried, "response": response, "passed": bool(passed)})
+        cases.append({"name": name, "tried": tried, "response": response, "passed": bool(passed), "why": WHY[name]})
         log(f"[{'PASS' if passed else 'FAIL'}] {name}\n       Tried:    {tried}\n       Response: {response}")
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -109,11 +134,16 @@ def run_demo(out: Path, log=print) -> list[dict]:
 
         con = duckdb.connect(str(base / "out" / DATABASE), read_only=True)
         converted = con.execute("SELECT value_num, unit FROM observations WHERE unit_note = 'UNIT_CONVERTED'").fetchall()
+        swapped = con.execute("SELECT value_num, unit FROM observations WHERE unit_note = 'UNIT_LABEL_SWAPPED'").fetchall()
         con.close()
         case("Another valid unit", "HbA1c of 48 correctly marked as mmol/mol",
              f"Kept and converted: {converted}".replace("[(", "").replace(")]", "").replace("'", "").replace(", %", " %"), converted == [(6.54, "%")])
 
-        counter = SafeCounter(base / "out" / DATABASE)
+        case("Swapped unit label", "Total protein of 68 marked as g/dL",
+             f"Read as 68 g/L and converted: {swapped[0][0]} {swapped[0][1]}" if swapped else "Row was not converted", swapped == [(6.8, "g/dL")])
+
+        history = base / "history.jsonl"
+        counter = SafeCounter(base / "out" / DATABASE, history)
         full = RESEARCH_STEPS[-1][1]
         answer = counter.count(full)
         case("Answer still correct", f"Research question on a folder full of traps, including a same-day test and a 17-year-old. Right answer: {EXPECTED}",
@@ -125,6 +155,17 @@ def run_demo(out: Path, log=print) -> list[dict]:
         near = counter.count(above(6.2))
         case("Two questions that single out one patient", f"First HbA1c above 5.7 ({EXPECTED} patients), then above 6.2 (11 patients). 12 - 11 = one person",
              f"Second question refused: {near['reason']}", near["reason"] == "TOO_CLOSE_TO_EARLIER_QUERY")
+        counter.close()
+        counter = SafeCounter(base / "out" / DATABASE, history)
+        again = counter.count(above(6.2))
+        case("Restart to clear the memory", "Stop the server, start it again, and repeat the refused question",
+             f"Still refused: {again['reason']}", again["reason"] == "TOO_CLOSE_TO_EARLIER_QUERY")
+        everyone = counter.count(Question(diagnoses=["44054006"]))
+        women = counter.count(Question(diagnoses=["44054006"], sex="F"))
+        men = counter.count(Question(diagnoses=["44054006"], sex="M", labs=[Lab(code="29463-7", op=">", value=0)]))
+        case("Three questions that single out four patients",
+             f"Diabetes ({everyone['count']} patients), women with diabetes ({women['count']}), then men with diabetes and a weight on record (11). 30 - 15 - 11 = 4",
+             f"Third question refused: {men['reason']}", men["reason"] == "COMBINATION_RISK")
         tiny = counter.count(Question(drugs=["metformin"], age={"max": 17}))
         case("Question about one patient", "Count patients who started metformin under 18 (only one)",
              f"Refused: {tiny['reason']}. No number shown", tiny["reason"] == "SMALL_COUNT" and tiny["count"] is None)

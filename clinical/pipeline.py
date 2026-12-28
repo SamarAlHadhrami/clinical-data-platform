@@ -1,5 +1,6 @@
 """One run: load, clean, make private, check for leaks, publish."""
 import json
+import os
 import shutil
 import time
 from datetime import date
@@ -10,18 +11,22 @@ import duckdb
 from . import ingest, normalize
 from .normalize import TEXT_LIMIT
 from .privacy import Pseudonymizer, check_for_leaks, load_key
+from .provenance import describe_run
 from .rules import RULES
 
 DATABASE = "research.duckdb"
 
 
-def run(data: Path, out: Path, private: Path, today: date | None = None, log=print) -> dict:
+def run(data: Path, out: Path, private: Path, today: date | None = None, log=print, label: str = "Local dataset") -> dict:
     """Build the private dataset in `out`. Nothing is published unless every step passes."""
     started = time.time()
     draft = out.with_name(out.name + ".draft")
     shutil.rmtree(draft, ignore_errors=True)
     draft.mkdir(parents=True)
     con = duckdb.connect()  # raw data lives in memory only, never in an output file
+    if limit := os.environ.get("CLINICAL_MEMORY_LIMIT"):  # for small servers, such as 256MB
+        con.execute("SET memory_limit = ?", [limit])
+        con.execute("SET threads = 2")
     try:
         log("1/5 Loading the four files")
         rows_read = ingest.load(con, data)
@@ -31,7 +36,7 @@ def run(data: Path, out: Path, private: Path, today: date | None = None, log=pri
         con.execute(f"ATTACH '{(draft / DATABASE).as_posix()}' AS out")
         _write_private_tables(con, Pseudonymizer(load_key(private)))
         log("4/5 Writing reports")
-        report = _write_reports(con, draft, rows_read)
+        report = _write_reports(con, draft, rows_read, describe_run(con, data, label, rows_read))
         log("5/5 Searching outputs for real names and IDs")
         report["identifiers_searched"] = check_for_leaks(con, list(draft.glob("*.csv")) + list(draft.glob("*.json")))
         con.execute("DETACH out")
@@ -89,7 +94,7 @@ def _write_private_tables(con, fake: Pseudonymizer) -> None:
         raise RuntimeError("Two patients got the same made-up ID")
 
 
-def _write_reports(con, draft: Path, rows_read: dict[str, int]) -> dict:
+def _write_reports(con, draft: Path, rows_read: dict[str, int], provenance: dict) -> dict:
     # Row numbers only. A made-up ID beside a raw row number would undo the privacy step.
     # source_row counts data rows (the header is not counted). For MALFORMED_LINE it is the line number in the file.
     con.execute(f"COPY (SELECT tbl AS \"table\", source_row, rule FROM removed ORDER BY 1, 2) TO '{(draft / 'removed_rows.csv').as_posix()}' (HEADER)")
@@ -104,6 +109,6 @@ def _write_reports(con, draft: Path, rows_read: dict[str, int]) -> dict:
                             UNION ALL SELECT tbl, rule, n FROM noted WHERE n > 0 ORDER BY 1, 3 DESC""").fetchall()
     rules = [{"table": t, "rule": r, "action": RULES[r][0], "rows": int(n), "why": RULES[r][1]} for t, r, n in counts]
     patients = next(t["kept"] for t in tables if t["table"] == "patients")
-    report = {"patients": patients, "tables": tables, "rules": rules}
+    report = {"patients": patients, "tables": tables, "rules": rules, "provenance": provenance}
     (draft / "quality_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
