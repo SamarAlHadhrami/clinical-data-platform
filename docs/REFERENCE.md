@@ -121,3 +121,28 @@ Save the result as `frontend/index.html`. The API serves it at `http://localhost
 ## 7. Tools
 
 Python, DuckDB (the store), FastAPI (the API), pytest (tests). No AI model is used at run time, so the same data always gives the same answer.
+
+## 8. Hosting the public demo
+
+`render.yaml` holds every setting for a free [Render](https://render.com) web service. The server peaked at 185 MB on Linux, and the free plan has 512 MB. `python -m clinical host` starts the same server locally.
+
+No dataset is uploaded. On its first start the server invents 900 patients with the same kinds of faults as the official files, runs the real pipeline, and refuses to start if the answer is not the known one. The free plan clears its disk on restart. The dataset, the secret key and the question history are lost together, so an old answer never describes the new patients. The demo's numbers change for the same reason.
+
+`python tests/browser_check.py URL` clicks through the whole page in a real browser, on a local or live server. It needs `playwright`.
+
+## 9. Files
+
+| File | Job |
+|---|---|
+| `clinical/ingest.py`, `normalize.py`, `drugs.py` | Read and clean |
+| `clinical/config/rules.json` | Units, possible ranges, brand names. Change rules here |
+| `clinical/privacy.py` | Made-up IDs, date shifts, leak check |
+| `clinical/provenance.py` | Fingerprints, and the evidence for unit changes |
+| `clinical/pipeline.py` | Runs the steps in order |
+| `clinical/guard.py` | Decides if a number is safe with all earlier ones |
+| `clinical/query.py`, `api.py`, `limits.py` | Counting, web API, request limits |
+| `clinical/sample.py`, `hosted.py` | Invented patients, public demo |
+| `clinical/badinputs.py` | The bad input tests |
+| `frontend/index.html` | The page |
+
+`private/pseudonym.key` makes the made-up IDs. Deleting `private/question_history.jsonl` resets the guard, so only the data owner should do that.

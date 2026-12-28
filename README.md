@@ -1,93 +1,101 @@
-<h1 align="center">CohortLens</h1>
-<p align="center"><b>Clinical Data &amp; Privacy Intelligence</b><br>Raw patient files in. Safe, traceable answers out. Never a patient.</p>
-
 <p align="center">
-  <!-- LIVE DEMO: after deploying, replace this line with <b><a href="https://YOUR-NAME.onrender.com">Live demo</a></b><br> -->
-  <b>Live demo: being set up</b> (<a href="#put-it-online">deploy your own copy</a>)<br>
-  <a href="docs/media/CohortLens-demo.mp4">Demo video</a> (2 minutes, shows the submitted version) ·
-  <a href="docs/ONE_PAGE.md">Design, limits and AI log</a> ·
-  <a href="https://github.com/SamarAlHadhrami/clinical-data-platform/commit/7c11f7487b32b7607a8570ab7590964da5582090">Original submission</a>
+  <img src="https://raw.githubusercontent.com/SamarAlHadhrami/clinical-data-platform/enhanced-demo/docs/images/banner.png" alt="CohortLens. Clinical Data and Privacy Intelligence" width="100%">
 </p>
 
-[![tests](https://github.com/SamarAlHadhrami/clinical-data-platform/actions/workflows/tests.yml/badge.svg?branch=enhanced-demo)](https://github.com/SamarAlHadhrami/clinical-data-platform/actions/workflows/tests.yml)
+<h3 align="center">
+  <a href="https://cohortlens-ke66.onrender.com">Live Website</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://youtu.be/FIJh9zyiP3s">Demo Video</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://github.com/SamarAlHadhrami/clinical-data-platform/blob/enhanced-demo/docs/Project-Proposal.pdf">Project Proposal</a>
+</h3>
 
-> **Which version is this?** This is the `enhanced-demo` branch, version 2. It was written after the hackathon deadline. The version submitted to Dumroo Hackathon 2026, Problem 3, is commit [`7c11f74`](https://github.com/SamarAlHadhrami/clinical-data-platform/commit/7c11f7487b32b7607a8570ab7590964da5582090) on `main` and has not changed.
+CohortLens turns four raw patient files into one clean, private dataset. Researchers ask questions and get counts, never a patient record. Built for Dumroo Hackathon 2026, Problem 3.
 
-![Research overview on the official dataset](docs/images/overview.png)
+> **How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?**
+>
+> **66 patients** on the official dataset.
 
-## The answer
+![Research overview on the official dataset](https://raw.githubusercontent.com/SamarAlHadhrami/clinical-data-platform/enhanced-demo/docs/images/overview.png)
 
-> How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?
+## Two versions
 
-**66 patients**, on the official data. Counting same-day tests by mistake would give 70.
+| | Submitted | Enhanced |
+|---|---|---|
+| Where | [`main`, commit `7c11f74`](https://github.com/SamarAlHadhrami/clinical-data-platform/commit/7c11f7487b32b7607a8570ab7590964da5582090) | [`enhanced-demo` branch](https://github.com/SamarAlHadhrami/clinical-data-platform/tree/enhanced-demo) |
+| What it is | The hackathon entry. Its code has not changed | Written after the deadline. Runs the live website |
+| Official answer | 66 | 66 |
+| Video file | [Submitted version](https://github.com/SamarAlHadhrami/clinical-data-platform/blob/enhanced-demo/docs/media/CohortLens-demo.mp4) | [Enhanced version](https://github.com/SamarAlHadhrami/clinical-data-platform/blob/enhanced-demo/docs/media/CohortLens-demo-enhanced.mp4) |
 
-| How we know | Result |
-|---|---|
-| Separate script that shares no code with the pipeline | 66 |
-| Generated datasets where the right answer is known in advance | 8 of 8 match, including every removed row |
-| Same data with another secret key, so other IDs and other date shifts | Same answer, same gaps, same ages |
-| Bad inputs planted on purpose | 17 of 17 handled |
-| Automatic tests | 79 of 79 pass, on Windows and Linux |
+The proposal describes the submitted version. The rest of this page describes the enhanced one.
 
-On the official files the pipeline read 1,891,032 rows, kept 1,889,759 and logged a reason for each of the 1,273 it removed.
+**The live website uses 900 invented patients, so its numbers differ from the official results here.** The official files are never uploaded. The free server sleeps when unused, so the first visit can take about a minute.
 
-## What makes it different
+## Key features
 
-**It adds up your questions.** Two safe counts can be subtracted to describe one person, and so can three. On the official data, "patients with diabetes", then "women with diabetes", then "men with diabetes who have a blood pressure reading" isolates 3 people, although no two of those groups are close. CohortLens refuses the third question.
+**Protected questions.** Groups under 10 are refused. So is any question that, combined with one or two earlier answers, would describe fewer than 10 people.
 
-![A refused question](docs/images/refusal.png)
+![A question refused because it is too close to an earlier one](https://raw.githubusercontent.com/SamarAlHadhrami/clinical-data-platform/enhanced-demo/docs/images/refusal.png)
 
-**It proves its unit fixes.** In 12,773 blood samples, globulin and total protein carry each other's unit label. Trusting the labels would publish values that are not possible in a human. CohortLens repairs both and shows the evidence.
+**Unit labels checked against the human body.** In 12,773 blood samples, globulin and total protein carry each other's unit label. CohortLens repairs both and shows the evidence.
 
-![Unit labels that were not trusted](docs/images/units.png)
+![Evidence for each corrected unit label](https://raw.githubusercontent.com/SamarAlHadhrami/clinical-data-platform/enhanced-demo/docs/images/units.png)
 
-**It can be traced.** Every input file and the rule set have a SHA-256 fingerprint. The same files and rules always give the same run ID.
+**A workspace for researchers.** Filter by diagnosis, medication, lab result, age and sex, then compare groups under the same privacy rules.
 
-![Research workspace with a comparison](docs/images/workspace.png)
+![Research workspace with a comparison by sex](https://raw.githubusercontent.com/SamarAlHadhrami/clinical-data-platform/enhanced-demo/docs/images/workspace.png)
 
-**You can attack it.** The Resilience lab sends five real attacks to the server and shows the real replies.
+**Attacks you can run.** The Resilience lab sends five real attacks to the server and shows its real replies.
 
-![Resilience lab](docs/images/resilience.png)
+**Traceable results.** Every removed row has a logged reason, and every input file has a SHA-256 fingerprint.
 
-## How it works
+## Architecture
 
 ```mermaid
 flowchart LR
-    A[4 raw CSV files] --> B[Load as text<br>in memory]
-    B --> C[Clean<br>dates, drugs, units, repeats]
-    C --> D[Made-up IDs<br>and date shift]
-    D --> E{Leak check}
-    E -- a real name or ID found --> X[Stop. Publish nothing]
-    E -- clean --> F[(research.duckdb)]
-    C --> R[removed_rows.csv<br>quality_report.json]
-    F --> G{Disclosure guard}
-    H[(Question history)] <--> G
-    G -- safe --> I[Count]
-    G -- unsafe --> J[Refusal with a reason]
-    K[CohortLens page] --> L[Rate limits] --> G
+    A[4 raw CSV files] --> B[Clean<br>dates, drugs, units, repeats]
+    B --> C[Made-up IDs<br>and date shift]
+    C --> D{Leak check}
+    D -- name or ID found --> X[Publish nothing]
+    D -- clean --> E[(Private dataset)]
+    E --> F{Privacy guard}
+    H[(Question history)] <--> F
+    F -- safe --> G[Count]
+    F -- unsafe --> J[Refusal with a reason]
 ```
 
-| Before a number is shown | |
+| Layer | Technology |
 |---|---|
-| Group size | At least 10 patients |
-| Two answers | Never differ by 1 to 9 patients |
-| Three answers | No sum or difference describes 1 to 9 patients |
-| All answers together | No weighted mix isolates a small cell, or two of them |
-| Comparisons | Every part is safe, or no part is shown |
-| Memory | Written to disk before the number is returned, so a restart does not clear it |
+| Pipeline and storage | Python, DuckDB |
+| Privacy guard | NumPy, HMAC-SHA-256 |
+| API | FastAPI, Pydantic, Uvicorn |
+| Website | One HTML, CSS and JavaScript file, with nothing loaded from other sites |
+| Tests and hosting | pytest, Playwright, GitHub Actions, Render |
 
-## Quick start
+## Verified results
 
-Python 3.10 or newer.
+| Check | Result |
+|---|---|
+| Official answer, and a separate script that shares no pipeline code | 66 and 66 |
+| Official rows read, kept and removed | 1,891,032 = 1,889,759 + 1,273 |
+| Generated datasets with a known answer | 8 of 8 match |
+| Bad inputs handled | 17 of 17 (submitted version: 14 of 14) |
+| Automatic tests, [run on Windows and Linux](https://github.com/SamarAlHadhrami/clinical-data-platform/actions/workflows/tests.yml) | 79 of 79 |
+
+## Setup
+
+You need Python 3.10 or newer.
 
 ```
+git clone -b enhanced-demo https://github.com/SamarAlHadhrami/clinical-data-platform.git
+cd clinical-data-platform
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1          (Windows)
-source .venv/bin/activate             (Mac or Linux)
+.\.venv\Scripts\Activate.ps1          # Windows
+source .venv/bin/activate             # Mac or Linux
 python -m pip install -r requirements.txt
 ```
 
-**With the official data.** Download it from the problem statement and unzip it. It is not in this repository.
+Download the official data from the hackathon brief and unzip it outside this folder. Then:
 
 ```
 python -m clinical run --data path/to/coherent-clinical-data-csv
@@ -95,59 +103,16 @@ python -m clinical demo
 python -m clinical serve
 ```
 
-**Without it.** This makes invented patients and prints the right answer first, so you can check ours.
+Open http://localhost:8000. To try it without the official data, run `python -m clinical sample --data sample --seed 7` first and use `--data sample`. It prints the right answer, so you can check ours.
 
-```
-python -m clinical sample --data sample --seed 7
-python -m clinical run --data sample
-```
+To run the submitted version, use `git checkout 7c11f74` and follow the [README in that commit](https://github.com/SamarAlHadhrami/clinical-data-platform/blob/7c11f7487b32b7607a8570ab7590964da5582090/README.md).
 
-Then open http://localhost:8000. The run takes about 15 seconds on the official data.
+## Limits
 
-| Command | What it does |
-|---|---|
-| `python -m clinical ask` | Shows the research question again |
-| `python -m clinical host` | Starts the public demo with invented patients |
-| `python -m pytest` | Runs the automatic tests |
-| `python tests/verify_answer.py path/to/folder` | Checks 66 with separate code |
-| `python tests/browser_check.py http://localhost:8000` | Clicks through the whole page in a real browser (needs `playwright`) |
+This is not complete anonymity. A small group reached through a long chain of questions could still get past the guard, and there are no logins. The private dataset has one row per made-up patient, so it must stay with the data owner.
 
-## Put it online
+More detail: [design, limits and AI log](https://github.com/SamarAlHadhrami/clinical-data-platform/blob/enhanced-demo/docs/ONE_PAGE.md) · [technical reference](https://github.com/SamarAlHadhrami/clinical-data-platform/blob/enhanced-demo/docs/REFERENCE.md) · [demo guide](https://github.com/SamarAlHadhrami/clinical-data-platform/blob/enhanced-demo/DEMO.md)
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/SamarAlHadhrami/clinical-data-platform/tree/enhanced-demo)
+---
 
-`render.yaml` holds every setting, and the free plan is enough: the server peaked at 185 MB on Linux, and the plan has 512 MB. **No dataset is uploaded.** On its first start the server invents 900 patients with the same kinds of faults as the official files, runs the real pipeline, and refuses to start if the answer is not the known one.
-
-The free plan clears its disk on restart. The dataset, the secret key and the question history live and are lost together, so an old answer never describes the new patients. That is why the demo's numbers change, and are never 66 by design.
-
-A free server sleeps when unused, so the first visit can take about a minute.
-
-## Privacy: what this does not do
-
-- **This is not complete anonymity.** `research.duckdb` has one row per made-up patient. Keep it, `out/` and `private/` with the data owner. Researchers should only use the API.
-- A small group spread over three or more cells, reached with four or more answers, could get past the guard. Differential privacy would close this.
-- There are no logins. Sessions and rate limits slow people down but do not say who they are.
-- A refusal is a small hint. Old questions can block useful new ones.
-- Run one server per dataset. Publishing two versions of the same dataset is not covered.
-- The leak check finds known names and IDs. It may miss new free text.
-
-`private/pseudonym.key` makes the made-up IDs. Deleting `private/question_history.jsonl` resets the guard, so only the data owner should do that.
-
-## Where things are
-
-| File | Job |
-|---|---|
-| `clinical/ingest.py`, `normalize.py`, `drugs.py` | Read and clean |
-| `clinical/config/rules.json` | Units, possible ranges, brand names. Change rules here |
-| `clinical/privacy.py` | Made-up IDs, date shifts, leak check |
-| `clinical/provenance.py` | Fingerprints, and the evidence for unit changes |
-| `clinical/pipeline.py` | Runs the steps in order |
-| `clinical/guard.py` | Decides if a number is safe with all earlier ones |
-| `clinical/query.py`, `api.py`, `limits.py` | Counting, web API, request limits |
-| `clinical/sample.py`, `hosted.py` | Invented patients, public demo |
-| `clinical/badinputs.py` | The 17 bad input tests |
-| `frontend/index.html` | The page. One file, nothing loaded from other sites |
-
-![Phone layout](docs/images/phone.png)
-
-Data: [Coherent Data Set](https://registry.opendata.aws/synthea-coherent-data/), MITRE, CC BY 4.0. All patients are synthetic. Screenshots show the official data, except the phone layout, which shows invented patients.
+Data: [Coherent Data Set](https://registry.opendata.aws/synthea-coherent-data/), MITRE, CC BY 4.0. All patients are synthetic. Screenshots show the official dataset. For research demonstration, not clinical use.

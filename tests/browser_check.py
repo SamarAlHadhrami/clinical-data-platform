@@ -66,6 +66,10 @@ def main(page):
     page.select_option("#basis", "all")
     check("dataset is named", prov["dataset"] in page.inner_text("#dataset"))
     check("run is traceable", prov["run_id"] in page.inner_text("#runid"))
+    if get("meta")["hosted_demo"]:
+        check("demo data is labelled", page.inner_text("#demo") == "Synthetic demo dataset · Official results in README.")
+    else:
+        check("official data has no demo label", page.is_hidden("#demo"))
     shot(page, "overview")
 
     # Workspace, built by hand

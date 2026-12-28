@@ -218,8 +218,10 @@ footer{color:var(--ink-3);font-size:.8125rem;margin-top:34px}
   input:not([type=radio]),select{font-size:16px}
 }
 /* enhanced edition */
-.demo{display:flex;gap:10px;align-items:flex-start;background:var(--blue-soft);color:#223f7c;border-radius:var(--r);padding:11px 16px;margin-bottom:24px;font-size:.875rem}
-.demo svg{margin-top:1px}
+.demo{float:right;margin:5px 0 12px 24px;border:1px solid var(--line-2);border-radius:99px;background:var(--surface);color:var(--ink-2);padding:4px 13px;font-size:.7813rem;line-height:1.5}
+.demo:before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:var(--teal);vertical-align:1px}
+.demo a{color:var(--teal-ink);font-weight:550;text-underline-offset:3px}
+@media(max-width:820px){.demo{float:none;width:fit-content;margin:0 0 14px;padding-inline:11px;font-size:.75rem}}
 .cmp{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 .cmp h3{font-size:.9375rem}.cmp .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cmp .btn{min-height:34px;padding:4px 12px;font-size:.875rem}
 .cmp .btn[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -438,7 +440,7 @@ function drawMeta(){ if(S.meta!=="ok") return; const m=D.meta;
   $("#dataset").textContent=`${m.dataset}. Only group counts leave the server.`;
   $("#foot").textContent=`Dataset: ${m.dataset}. CohortLens ${m.version}. For research demonstration, not clinical use.`;
   $("#demo").hidden=!m.hosted_demo;
-  if(m.hosted_demo) $("#demo").innerHTML=`${ic("warn")}<span>Public demo with invented patients, made when this server started. Its numbers differ from the official result, which is in the <a class="link" href="https://github.com/SamarAlHadhrami/clinical-data-platform/tree/enhanced-demo#readme">project README</a>.</span>`; }
+  if(m.hosted_demo) $("#demo").innerHTML=`Synthetic demo dataset · <a href="https://github.com/SamarAlHadhrami/clinical-data-platform/tree/enhanced-demo#readme">Official results in README.</a>`; }
 /* One log scale per test: the possible range, the reading if the label were true, and what was published. */
 function unitRow(u){ const [lo,hi]=u.possible, mid=u.after[1], lit=u.if_label_trusted, has=isNum(lit)&&lit!==mid;
   const low=Math.max(lo,hi/500), a=Math.log(Math.min(low,has?lit:low,mid)*.7), b=Math.log(Math.max(hi,has?lit:hi)*1.4), x=v=>100*(Math.log(Math.max(v,1e-6))-a)/(b-a);

@@ -1,6 +1,6 @@
 # CohortLens: two-minute demo
 
-The [recorded video](docs/media/CohortLens-demo.mp4) shows the submitted version. To show version 2 live, on the official data:
+Videos: [enhanced version](docs/media/CohortLens-demo-enhanced.mp4) and [submitted version](docs/media/CohortLens-demo.mp4). To show the enhanced version live, on the official data:
 
 ```
 python -m clinical run --data path/to/coherent-clinical-data-csv --label "Coherent Data Set, MITRE"
