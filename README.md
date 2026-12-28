@@ -5,7 +5,7 @@
 <h3 align="center">
   <a href="https://cohortlens-ke66.onrender.com">Live Website</a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="https://youtu.be/FIJh9zyiP3s">Demo Video</a>
+  <a href="https://youtu.be/e1LeYFXYXFg">Demo Video</a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/SamarAlHadhrami/clinical-data-platform/blob/enhanced-demo/docs/Project-Proposal.pdf">Project Proposal</a>
 </h3>
@@ -25,7 +25,7 @@ CohortLens turns four raw patient files into one clean, private dataset. Researc
 | Where | [`main`, commit `7c11f74`](https://github.com/SamarAlHadhrami/clinical-data-platform/commit/7c11f7487b32b7607a8570ab7590964da5582090) | [`enhanced-demo` branch](https://github.com/SamarAlHadhrami/clinical-data-platform/tree/enhanced-demo) |
 | What it is | The hackathon entry. Its code has not changed | Written after the deadline. Runs the live website |
 | Official answer | 66 | 66 |
-| Video file | [Submitted version](https://github.com/SamarAlHadhrami/clinical-data-platform/blob/enhanced-demo/docs/media/CohortLens-demo.mp4) | [Enhanced version](https://github.com/SamarAlHadhrami/clinical-data-platform/blob/enhanced-demo/docs/media/CohortLens-demo-enhanced.mp4) |
+| Video | [Submitted version](https://youtu.be/FIJh9zyiP3s) | [Enhanced version](https://youtu.be/e1LeYFXYXFg) |
 
 The proposal describes the submitted version. The rest of this page describes the enhanced one.
 
