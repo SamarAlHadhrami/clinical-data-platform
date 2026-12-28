@@ -440,7 +440,7 @@ function drawMeta(){ if(S.meta!=="ok") return; const m=D.meta;
   $("#dataset").textContent=`${m.dataset}. Only group counts leave the server.`;
   $("#foot").textContent=`Dataset: ${m.dataset}. CohortLens ${m.version}. For research demonstration, not clinical use.`;
   $("#demo").hidden=!m.hosted_demo;
-  if(m.hosted_demo) $("#demo").innerHTML=`Synthetic demo dataset · <a href="https://github.com/SamarAlHadhrami/clinical-data-platform/tree/enhanced-demo#readme">Official results in README.</a>`; }
+  if(m.hosted_demo) $("#demo").innerHTML=`Synthetic demo dataset · <a href="https://github.com/SamarAlHadhrami/clinical-data-platform#readme">Official results in README.</a>`; }
 /* One log scale per test: the possible range, the reading if the label were true, and what was published. */
 function unitRow(u){ const [lo,hi]=u.possible, mid=u.after[1], lit=u.if_label_trusted, has=isNum(lit)&&lit!==mid;
   const low=Math.max(lo,hi/500), a=Math.log(Math.min(low,has?lit:low,mid)*.7), b=Math.log(Math.max(hi,has?lit:hi)*1.4), x=v=>100*(Math.log(Math.max(v,1e-6))-a)/(b-a);
