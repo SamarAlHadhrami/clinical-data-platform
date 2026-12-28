@@ -32,3 +32,4 @@ sample/
 
 # The demo video is the one exception
 !docs/media/CohortLens-demo.mp4
+!docs/media/CohortLens-demo-enhanced.mp4
