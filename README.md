@@ -116,7 +116,7 @@ Then open http://localhost:8000. The run takes about 15 seconds on the official 
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/SamarAlHadhrami/clinical-data-platform/tree/enhanced-demo)
 
-`render.yaml` holds every setting, and the free plan is enough: the server peaked at 130 MB in our test. **No dataset is uploaded.** On its first start the server invents 900 patients with the same kinds of faults as the official files, runs the real pipeline, and refuses to start if the answer is not the known one.
+`render.yaml` holds every setting, and the free plan is enough: the server peaked at 185 MB on Linux, and the plan has 512 MB. **No dataset is uploaded.** On its first start the server invents 900 patients with the same kinds of faults as the official files, runs the real pipeline, and refuses to start if the answer is not the known one.
 
 The free plan clears its disk on restart. The dataset, the secret key and the question history live and are lost together, so an old answer never describes the new patients. That is why the demo's numbers change, and are never 66 by design.
 
