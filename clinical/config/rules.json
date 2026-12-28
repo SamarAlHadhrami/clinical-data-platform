@@ -1,0 +1,52 @@
+{
+  "unit_aliases": {
+    "[iU]/L": "U/L",
+    "K/uL": "10*3/uL",
+    "ng/dl": "ng/dL",
+    "mmHg": "mm[Hg]",
+    "percent": "%"
+  },
+  "labs": {
+    "4548-4":  {"name": "HbA1c", "unit": "%", "range": [2, 20],
+                "convert": {"mmol/mol": {"factor": 0.09148, "offset": 2.152, "input_range": [15, 195]}}},
+    "2345-7":  {"name": "Glucose", "unit": "mg/dL", "range": [10, 2000],
+                "convert": {"mmol/L": {"factor": 18.016, "offset": 0, "input_range": [0.5, 110]}}},
+    "2093-3":  {"name": "Total cholesterol", "unit": "mg/dL", "range": [20, 1500],
+                "convert": {"mmol/L": {"factor": 38.67, "offset": 0, "input_range": [0.5, 39]}}},
+    "2085-9":  {"name": "HDL cholesterol", "unit": "mg/dL", "range": [1, 300],
+                "convert": {"mmol/L": {"factor": 38.67, "offset": 0, "input_range": [0.03, 7.7]}}},
+    "18262-6": {"name": "LDL cholesterol", "unit": "mg/dL", "range": [1, 1000],
+                "convert": {"mmol/L": {"factor": 38.67, "offset": 0, "input_range": [0.03, 25]}}},
+    "2571-8":  {"name": "Triglycerides", "unit": "mg/dL", "range": [5, 10000],
+                "convert": {"mmol/L": {"factor": 88.57, "offset": 0, "input_range": [0.06, 112]}}},
+    "718-7":   {"name": "Hemoglobin", "unit": "g/dL", "range": [1, 30],
+                "convert": {"g/L": {"factor": 0.1, "offset": 0, "input_range": [31, 300]}}},
+    "10834-0": {"name": "Globulin", "unit": "g/dL", "range": [0.5, 9],
+                "convert": {"g/L": {"factor": 0.1, "offset": 0, "input_range": [10, 90]}},
+                "mislabelled_as": ["g/L"]},
+    "33914-3": {"name": "eGFR", "unit": "mL/min/{1.73_m2}", "range": [0, 250],
+                "mislabelled_as": ["mL/min"]}
+  },
+  "brand_to_generic": {
+    "camila": "norethindrone",
+    "errin": "norethindrone",
+    "jolivette": "norethindrone",
+    "estrostep fe": "ethinyl estradiol + norethindrone",
+    "kyleena": "levonorgestrel",
+    "liletta": "levonorgestrel",
+    "mirena": "levonorgestrel",
+    "levora": "ethinyl estradiol + levonorgestrel",
+    "seasonique": "ethinyl estradiol + levonorgestrel",
+    "natazia": "dienogest + estradiol valerate",
+    "norinyl": "mestranol + norethindrone",
+    "nuvaring": "ethinyl estradiol + etonogestrel",
+    "ortho tri-cyclen": "ethinyl estradiol + norgestimate",
+    "trinessa": "ethinyl estradiol + norgestimate",
+    "yaz": "drospirenone + ethinyl estradiol",
+    "verzenio": "abemaciclib",
+    "pulmozyme": "dornase alfa",
+    "glucophage": "metformin",
+    "vitamin b 12": "cyanocobalamin",
+    "nicotine transdermal patch": "nicotine"
+  }
+}

@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>CohortLens</title>
+<meta name="description" content="CohortLens: Clinical Data &amp; Privacy Intelligence">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f2540'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%2358c4bd' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{
+  --navy:#0f2540; --navy-2:#1b3a5e; --ink:#14263b; --ink-2:#48596c; --ink-3:#5d6c7d;
+  --bg:#f6f8f9; --surface:#fff; --sunken:#eef2f4; --line:#dce3e8; --line-2:#c3cdd5;
+  --teal:#00908a; --teal-ink:#00706b; --teal-soft:#e2f3f1; --blue:#3b63b5; --blue-soft:#e8eef9;
+  --amber:#c07a12; --amber-ink:#7d4c00; --amber-soft:#fcf3e1; --red-ink:#a32a22; --red-soft:#fcebe9;
+  --r:10px; --r-s:7px; --ease:cubic-bezier(.16,1,.3,1);
+  --sans:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:light;accent-color:var(--teal);scrollbar-color:var(--line-2) transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 .9375rem/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+::selection{background:#bfe5e1}
+h1,h2,h3,p,dl,dd,ol,ul,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+h1,h2,h3{text-wrap:balance;letter-spacing:-.012em;line-height:1.25}
+h1{font-size:1.75rem;font-weight:600} h1:focus{outline:none}
+h2{font-size:1.1875rem;font-weight:600} h3{font-size:1rem;font-weight:600}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:.8125rem}
+.muted{color:var(--ink-2)} .small{font-size:.8438rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* shell */
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;background:var(--surface);border-right:1px solid var(--line);padding:26px 16px 20px;display:flex;flex-direction:column}
+.brand{padding:0 12px 26px;text-decoration:none;color:var(--navy);display:block}
+.brand b{display:block;font-size:1.4375rem;font-weight:700;letter-spacing:-.035em;line-height:1.15}
+.brand b span{color:var(--teal-ink);font-weight:400}
+.brand small{display:block;color:var(--ink-3);font-size:.75rem;margin-top:4px;line-height:1.35}
+.nav a{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:var(--r-s);color:var(--ink-2);text-decoration:none;font-weight:500;margin-bottom:2px;transition:background .15s,color .15s}
+.nav a:hover{background:var(--sunken);color:var(--ink)}
+.nav a[aria-current]{background:var(--navy);color:#fff}
+.nav .s{display:none}
+.status{margin-top:auto;padding:14px 12px 0;border-top:1px solid var(--line);font-size:.8125rem;color:var(--ink-2)}
+.status p{display:flex;gap:8px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--line-2);flex:none}
+.dot.ok{background:var(--teal)} .dot.bad{background:var(--red-ink)}
+main{padding:36px clamp(20px,3.6vw,52px) 72px;max-width:1320px;width:100%}
+.head{margin-bottom:26px;max-width:72ch}.head p{color:var(--ink-2);margin-top:6px}
+.offline{background:var(--red-soft);color:var(--red-ink);border:1px solid #efc6c2;border-radius:var(--r);padding:12px 16px;margin-bottom:22px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+
+/* pieces */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.panel>h2+p{color:var(--ink-2);margin-top:4px;max-width:72ch}
+section.view>.panel,section.view>.grid,section.view>.answer{margin-bottom:22px}
+.grid{display:grid;gap:22px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.btn{border:1px solid var(--line-2);background:var(--surface);border-radius:var(--r-s);padding:8px 14px;font-weight:550;transition:background .15s,border-color .15s;display:inline-flex;align-items:center;gap:8px;justify-content:center;min-height:38px}
+.btn:hover:not(:disabled){background:var(--sunken);border-color:var(--ink-3)}
+.btn.p{background:var(--teal-ink);border-color:var(--teal-ink);color:#fff}.btn.p:hover:not(:disabled){background:#005a56}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.link{border:0;background:none;padding:2px 0;color:var(--teal-ink);font-weight:550;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.link:hover{color:var(--navy)}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:5px;padding:2px 8px;font-size:.7813rem;font-weight:600;white-space:nowrap}
+.tag svg{width:13px;height:13px;stroke-width:2.4}
+.t-ok{background:var(--teal-soft);color:#005a56}.t-amber{background:var(--amber-soft);color:var(--amber-ink)}
+.t-blue{background:var(--blue-soft);color:#2b4c91}.t-red{background:var(--red-soft);color:var(--red-ink)}.t-grey{background:var(--sunken);color:var(--ink-2)}
+.sk{display:block;border-radius:5px;background:var(--sunken);animation:pulse 1.4s ease-in-out infinite;height:14px;margin:9px 0}
+@keyframes pulse{50%{opacity:.45}}
+.err{padding:18px;border-radius:var(--r-s);background:var(--red-soft);color:var(--red-ink)}
+.err .btn{margin-top:10px;color:var(--ink)}
+input:not([type=radio]),select{border:1px solid var(--line-2);border-radius:var(--r-s);background:var(--surface);padding:7px 10px;min-height:38px;width:100%}
+input::placeholder{color:var(--ink-3)}
+input:hover:not(:disabled),select:hover:not(:disabled){border-color:var(--ink-3)}
+input:disabled,select:disabled{background:var(--sunken);color:var(--ink-3);cursor:not-allowed}
+
+/* overview */
+.answer{background:var(--navy);color:#fff;border-radius:var(--r);padding:36px 38px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px 56px;align-items:center}
+.answer h2{font-size:1.5rem;font-weight:500;line-height:1.4;max-width:34em;text-wrap:pretty}
+.answer .rule{color:#b9cadb;margin-top:14px;font-size:.875rem;max-width:62ch}
+.answer .big{font-size:6rem;font-weight:600;line-height:.95;letter-spacing:-.04em}
+.answer .big+p{color:#b9cadb;margin-top:8px}
+.answer .sk{background:var(--navy-2)}
+.funnel{margin-top:20px;display:grid;gap:14px}
+.funnel li{display:grid;grid-template-columns:minmax(150px,270px) minmax(0,1fr) 120px;gap:16px;align-items:center}
+.track{height:22px;position:relative;background:var(--sunken);border-radius:0 4px 4px 0}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--teal);border-radius:0 4px 4px 0;min-width:2px}
+.last .fill{background:var(--navy)} .last{font-weight:600}
+.funnel .v{text-align:right}.funnel .v small{display:block;color:var(--ink-3);font-weight:400;font-size:.7813rem}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-top:18px}
+.stats div{padding:2px 20px;border-left:1px solid var(--line)}.stats div:first-child{padding-left:0;border:0}
+.stats dt{color:var(--ink-2);font-size:.8438rem}.stats dd{font-size:1.5625rem;font-weight:600;letter-spacing:-.02em}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:24px}
+.flow li{position:relative;padding:0 14px 0 0}
+.flow li:before{content:"";position:absolute;top:17px;left:36px;right:0;height:1px;background:var(--line-2)}
+.flow li:last-child:before{display:none}
+.flow .ic{position:relative;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--teal-soft);color:var(--teal-ink);margin-bottom:12px}
+.flow li.raw .ic{background:var(--amber-soft);color:var(--amber-ink)}.flow li:last-child .ic{background:var(--navy);color:#fff}
+.flow p{font-size:.8438rem;color:var(--ink-2);margin-top:3px}
+.flow strong{display:block;margin-top:6px;font-weight:600;font-size:.875rem}
+
+/* workspace */
+.work{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);gap:22px;align-items:start}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px;align-items:center}
+.presets .btn{font-weight:500;font-size:.875rem;min-height:34px;padding:5px 12px}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:20px 0;min-width:0}
+fieldset:first-of-type{border-top:0;padding-top:0}
+legend{font-weight:600;padding:0;float:left;width:100%;margin-bottom:8px}legend+*{clear:both}
+legend span{font-weight:400;color:var(--ink-3);font-size:.8438rem;margin-left:6px}
+.combo{position:relative;clear:both}
+.combo ul{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-s);box-shadow:0 12px 28px -10px rgba(15,37,64,.28);max-height:290px;overflow:auto;padding:5px}
+.combo li{padding:8px 10px;border-radius:5px;display:flex;justify-content:space-between;gap:14px;cursor:pointer}
+.combo li[role=option]:hover,.combo li[aria-selected=true]{background:var(--teal-soft)}
+.combo li small{color:var(--ink-3);font-family:var(--mono);font-size:.75rem;white-space:nowrap}
+.combo ul.busy li{opacity:.5;pointer-events:none}
+.combo li.msg{color:var(--ink-2);cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips:empty{display:none}
+.chip{background:var(--teal-soft);border-radius:var(--r-s);padding:3px 4px 3px 11px;display:inline-flex;align-items:center;gap:6px;font-weight:500;max-width:100%}
+.x{border:0;background:none;padding:0;width:28px;height:28px;border-radius:5px;display:grid;place-items:center;color:var(--ink-2);flex:none}
+.x:hover{background:rgba(15,37,64,.1);color:var(--ink)}.x svg{width:14px;height:14px}
+.lab{margin-top:10px;background:var(--sunken);border-radius:var(--r-s);padding:10px 12px 12px}
+.lab .t{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:500}
+.lab .c{display:grid;grid-template-columns:minmax(92px,1fr) minmax(110px,1fr) minmax(150px,1.5fr);gap:8px;margin-top:6px}
+.lab label,.age label{font-size:.7813rem;color:var(--ink-2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}.age{display:grid;grid-template-columns:1fr 1fr;gap:10px;clear:both}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sunken);padding:3px;border-radius:var(--r-s);clear:both;margin-top:21px}
+.seg label{text-align:center;padding:5px;border-radius:5px;cursor:pointer;color:var(--ink-2);font-weight:500}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(:checked){background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(15,37,64,.18)}
+.seg label:has(:focus-visible){outline:2px solid var(--teal);outline-offset:1px}
+.hint{font-size:.8125rem;color:var(--ink-3);margin-top:8px}
+.actions{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:20px;flex-wrap:wrap}
+.sticky{position:sticky;top:22px;display:grid;gap:22px}
+.say{font-size:1.0625rem;line-height:1.55;margin-top:8px;text-wrap:pretty}.say b{font-weight:600;color:var(--teal-ink)}
+.warn{color:var(--amber-ink);margin-top:8px;font-size:.875rem}
+.result{min-height:210px}
+.panel.result .big{color:var(--navy);font-size:4.25rem;font-weight:600;letter-spacing:-.04em;line-height:1;margin-top:10px}
+.result .q{border-top:1px solid var(--line);margin-top:18px;padding-top:12px;color:var(--ink-2);font-size:.8438rem}
+.refuse{background:var(--amber-soft);border-color:#ecd9b0}.refuse .q{border-color:#e6d3aa;color:#5e4a24}
+.refuse h2{display:flex;gap:10px;align-items:center;color:var(--amber-ink)}
+.panel.refuse p{margin-top:8px;color:#4a3714}
+.stats>[aria-busy],.stats>.err{grid-column:1/-1;border:0;padding:18px!important}
+details{margin-top:12px}summary{cursor:pointer;color:var(--teal-ink);font-weight:550;font-size:.875rem;width:max-content}
+pre{margin:8px 0 0;background:var(--sunken);border-radius:var(--r-s);padding:12px;font:400 .7813rem/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.log li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:10px 0;border-top:1px solid var(--line);font-size:.8438rem;align-items:start}
+.log{margin-top:10px}
+
+/* quality */
+.bars{display:grid;gap:15px;margin-top:20px}
+.bars .l{display:flex;justify-content:space-between;gap:12px;margin-bottom:5px}
+.bars .track{height:14px}.bars .fill.blue{background:var(--blue)}
+.fix{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px;align-items:center}
+.fix .n{font-size:3.25rem;font-weight:600;letter-spacing:-.035em;line-height:1.05;margin:14px 0 2px}
+.steps{display:grid;gap:8px}
+.steps li{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:13px 16px;border-radius:var(--r-s);background:var(--sunken);align-items:center}
+.steps li b{font-size:1.125rem;white-space:nowrap}.steps li.no{background:var(--red-soft)}.steps li.yes{background:var(--teal-soft)}
+.steps small{color:var(--ink-2);display:block;font-size:.8125rem}
+.filters{display:grid;grid-template-columns:minmax(0,1fr) 170px 170px;gap:10px;margin:18px 0 8px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font-weight:600;font-size:.8125rem;color:var(--ink-2);padding:10px 14px 10px 0;border-bottom:1px solid var(--line-2);white-space:nowrap}
+td{padding:12px 14px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th.r,td.r{text-align:right}td:last-child,th:last-child{padding-right:0}
+tr.hl td{background:var(--teal-soft)}tr.hl td:first-child{padding-left:10px;border-radius:6px 0 0 6px}tr.hl td:last-child{padding-right:10px;border-radius:0 6px 6px 0}
+.why{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px;margin-top:20px}
+.why p{color:var(--ink-2);margin-top:3px;max-width:62ch}.why .num{font-size:.8438rem;color:var(--teal-ink);font-weight:600;margin-top:5px}
+
+/* resilience */
+.score{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+.score .n{font-size:3.25rem;font-weight:600;letter-spacing:-.03em;line-height:1}
+.pips{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.pips i{width:22px;height:8px;border-radius:3px;background:var(--teal)}.pips i.f{background:var(--red-ink)}
+.cases td:nth-child(1){font-weight:600;width:22%}.cases td:nth-child(2){width:38%}
+.demos>li{border-top:1px solid var(--line);padding:20px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px}
+.demos>li:last-child{padding-bottom:0}.demos{margin-top:18px}
+.demos p{color:var(--ink-2);margin:4px 0 12px;max-width:56ch}
+.out{background:var(--sunken);border-radius:var(--r-s);padding:14px 16px;min-height:74px;display:grid;gap:12px;align-content:center}
+.out .muted{margin:0}.out p{margin:4px 0 0;color:var(--ink)}
+.toolbar{display:flex;justify-content:space-between;gap:16px;align-items:start;flex-wrap:wrap}
+
+/* privacy */
+.ex{margin-top:16px}.ex td,.ex th{padding:8px 12px 8px 0}
+figcaption{font-size:.8125rem;color:var(--ink-3);margin-top:10px}
+.tl{width:100%;height:auto;margin-top:14px;display:block}
+.tl text{font:12px var(--sans);fill:var(--ink-2)}.tl .g{font-weight:600;fill:var(--teal-ink)}
+.checks{display:grid;gap:13px;margin-top:16px}.checks li{display:grid;grid-template-columns:20px 1fr;gap:12px}
+.checks svg{margin-top:2px;color:var(--teal-ink)}.checks.lim svg{color:var(--amber-ink)}.checks span span{color:var(--ink-2);display:block}
+footer{color:var(--ink-3);font-size:.8125rem;margin-top:34px}
+
+@media(max-width:1120px){.work,.fix{grid-template-columns:minmax(0,1fr)}.sticky{position:static}.flow{grid-template-columns:repeat(3,1fr);row-gap:26px}}
+@media(max-width:820px){
+  .app{display:block}
+  .side{position:sticky;z-index:30;height:auto;padding:12px 12px 8px;border:0;border-bottom:1px solid var(--line);display:block}
+  .brand{padding:0 6px 10px;display:flex;align-items:baseline;gap:10px}.brand b{font-size:1.25rem}.brand small{margin:0;font-size:.6875rem}
+  .nav ul{display:grid;grid-template-columns:repeat(5,auto);gap:2px}
+  .nav a{padding:8px 4px;justify-content:center;font-size:.7813rem;margin:0;min-height:40px}.nav svg,.nav .l{display:none}.nav .s{display:inline}
+  .status{display:none}
+  main{padding:24px 16px 56px}h1{font-size:1.5rem}
+  .panel{padding:18px 16px}.g2,.why,.demos>li,.two{grid-template-columns:minmax(0,1fr)}.two{gap:0}.seg{margin-top:0}
+  .answer{grid-template-columns:minmax(0,1fr);padding:26px 20px}.answer h2{font-size:1.1875rem}.answer .big{font-size:5rem}
+  .funnel li{grid-template-columns:minmax(0,1fr) auto;gap:5px 12px}.funnel .track{grid-column:1/-1;grid-row:2;height:14px}
+  .stats{grid-template-columns:1fr 1fr;gap:18px 0}.stats div:nth-child(odd){padding-left:0;border:0}
+  .flow{grid-template-columns:minmax(0,1fr);row-gap:0}.flow li{padding:0 0 22px 52px}.flow .ic{position:absolute;left:0;top:0}
+  .flow li:before{top:36px;bottom:0;left:18px;right:auto;width:1px;height:auto}
+  .filters{grid-template-columns:1fr 1fr}.filters>:first-child{grid-column:1/-1}
+  .lab .c{grid-template-columns:1fr 1fr}.lab .c>:last-child{grid-column:1/-1}
+  .stack thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .stack tr{display:block;padding:13px 0;border-bottom:1px solid var(--line)}
+  .stack td,.stack .cases td{display:block;border:0;padding:2px 0;width:auto!important;text-align:left}
+  .stack td[data-l]:before{content:attr(data-l) ": ";color:var(--ink-3);font-weight:400}
+  .stack tr.hl{background:var(--teal-soft);padding:13px 10px;border-radius:6px}.stack tr.hl td{background:none;padding:2px 0!important}
+  .tl text{font-size:16px}
+  .btn,.seg label,input:not([type=radio]),select{min-height:44px}.seg label{display:grid;place-items:center}.x{width:40px;height:40px}
+  input:not([type=radio]),select{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Research controls */
+main{margin-inline:auto}
+.brand b:before{content:"";display:inline-block;width:19px;height:19px;margin-right:9px;vertical-align:-2px;border-radius:50%;background:radial-gradient(circle,var(--navy) 18%,white 21% 46%,var(--teal) 50%)}
+.panel,.answer{box-shadow:0 2px 5px #10264006}
+.answer{background:linear-gradient(110deg,#0f2540 52%,#103b4d);padding-block:28px}
+.answer .big{color:#8be7d9}
+.answer .rule{max-width:none}
+.answer .edit{display:inline-flex;gap:8px;align-items:center;color:#9af0e3;font-weight:600;margin-top:14px;text-decoration:none}
+.edit:hover{text-decoration:underline}
+.fhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.fhead p{margin-top:4px;color:var(--ink-2)}
+#basis{width:auto;font-weight:600;color:var(--teal-ink);font-size:.875rem}
+.funnel .track{height:16px;border-radius:5px}
+.funnel .fill{border-radius:5px}
+.funnel .v{font-weight:650;font-size:1.05rem}
+@media(min-width:821px){
+ .nav a{padding-block:12px;margin-bottom:4px}
+ .answer>div:nth-child(2){text-align:center;border-left:1px solid #ffffff35;padding-left:32px;min-width:174px}
+ .answer{gap:28px}
+}
+@media(max-width:820px){
+ html{scroll-padding-top:110px}
+ .answer{padding:20px;gap:16px}
+ .answer>div:nth-child(2){display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+ .answer .big{font-size:3.75rem}
+ .answer .big+p{margin:0}
+ .brand b:before{width:16px;height:16px}
+}
+@media(max-width:370px){
+ .nav a{font-size:.7rem;padding-inline:1px}
+ .brand small{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="side">
+  <a class="brand" href="#overview"><b>Cohort<span>Lens</span></b><small>Clinical Data &amp; Privacy Intelligence</small></a>
+  <nav class="nav" aria-label="Main"><ul id="nav"></ul></nav>
+  <div class="status" role="status"><p><span class="dot" id="dot"></span><span id="health">Checking connection</span></p></div>
+</header>
+<main id="main">
+  <div class="offline" id="offline" role="alert" hidden><span id="offmsg"></span><button class="btn" id="reconnect">Try again</button></div>
+
+  <section class="view" id="v-overview" hidden>
+    <div class="head"><h1 tabindex="-1">Research overview</h1><p>Coherent Data Set &middot; Synthetic patients &middot; Aggregate results only</p></div>
+    <div class="answer" id="answer" aria-live="polite"></div>
+    <div class="panel"><div class="fhead"><div><h2>How the cohort narrows</h2><p>Each row adds one requirement to the previous group.</p></div>
+      <select id="basis" aria-label="Cohort percentage basis"><option value="all">Share of all patients</option><option value="step">Share of previous step</option></select></div><ol class="funnel" id="funnel"></ol></div>
+    <div class="panel"><h2>What the pipeline processed</h2><dl class="stats" id="stats"></dl></div>
+    <div class="panel"><h2>From raw records to a protected answer</h2><p>If any step fails, nothing is published.</p><ol class="flow" id="flow"></ol></div>
+  </section>
+
+  <section class="view" id="v-workspace" hidden>
+    <div class="head"><h1 tabindex="-1">Research workspace</h1><p>Build a question and get a count. Patients must match every filter you add.</p></div>
+    <div class="presets" id="presets"><span class="muted small">Start from</span></div>
+    <div class="work">
+      <form class="panel" id="form" novalidate>
+        <fieldset><legend>Diagnoses <span>up to 5</span></legend><div class="combo" data-kind="diagnosis"></div><div class="chips" id="chips-diagnosis"></div></fieldset>
+        <fieldset><legend>Medications <span>up to 5, generic names</span></legend><div class="combo" data-kind="drug"></div><div class="chips" id="chips-drug"></div><p class="hint" id="indexhint" hidden></p></fieldset>
+        <fieldset><legend>Laboratory results <span>up to 5</span></legend><div class="combo" data-kind="lab"></div><div id="labs"></div></fieldset>
+        <div class="two">
+          <fieldset style="border-top:1px solid var(--line);padding-top:20px"><legend>Age at first dose</legend><div class="age"><label>From<input id="amin" type="number" inputmode="numeric" min="0" max="90" step="1" placeholder="Any"></label><label>To<input id="amax" type="number" inputmode="numeric" min="0" max="89" step="1" placeholder="Any"></label></div><p class="hint" id="agehint">Add a medication to filter by age. Age is measured on its first start date.</p></fieldset>
+          <fieldset><legend>Sex</legend><div class="seg" id="sex"><label><input type="radio" name="sex" value="" checked>Any</label><label><input type="radio" name="sex" value="F">Female</label><label><input type="radio" name="sex" value="M">Male</label></div></fieldset>
+        </div>
+        <div class="actions"><button class="btn p" id="run" type="submit">Count patients</button><button class="btn" id="reset" type="button">Clear filters</button></div>
+      </form>
+      <div class="sticky">
+        <div class="panel"><h2>Your question</h2><p class="say" id="say" aria-live="polite"></p><p class="warn" id="warn" role="alert" hidden></p><details><summary>View API request</summary><pre id="json"></pre></details></div>
+        <div class="panel result" id="result" aria-live="polite"></div>
+        <div class="panel" id="logbox" hidden><h2>This session</h2><ol class="log" id="log"></ol></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-quality" hidden>
+    <div class="head"><h1 tabindex="-1">Data quality</h1><p>Every row is accounted for: read equals kept plus removed, and each removal has a logged reason.</p></div>
+    <div class="grid g2">
+      <div class="panel"><h2>Rows by file</h2><div id="files"></div></div>
+      <div class="panel"><h2>Why rows were removed</h2><div class="bars" id="reasons"></div></div>
+    </div>
+    <div class="panel fix" id="fix"></div>
+    <div class="panel"><h2>Cleaning rules applied</h2><p>One row can be touched by several rules, so these counts overlap.</p>
+      <div class="filters"><label><span class="sr">Search rules</span><input id="rq" type="search" placeholder="Search rules, files or reasons"></label><label><span class="sr">Action</span><select id="ra"><option value="">All actions</option><option value="removed">Removed</option><option value="changed">Changed</option><option value="flagged">Flagged</option></select></label><label><span class="sr">File</span><select id="rf"><option value="">All files</option></select></label></div>
+      <p class="small muted" id="rcount" role="status"></p><div class="tw stack" id="rules"></div></div>
+    <div class="panel"><h2>Why we normalized it this way</h2><dl class="why" id="why"></dl></div>
+  </section>
+
+  <section class="view" id="v-resilience" hidden>
+    <div class="head"><h1 tabindex="-1">Resilience lab</h1><p>We tried to break our own pipeline. Run live attacks yourself, then see the recorded results of every bad-input test.</p></div>
+    <div class="panel"><div class="toolbar"><div><h2>Try to get past the privacy rules</h2><p class="muted">Each button sends real requests to this server. The verdict is worked out from the reply.</p></div><button class="btn p" id="runall">Run all attacks</button></div><ol class="demos" id="demos"></ol></div>
+    <div class="panel"><h2>Bad-input tests</h2><p>Each test feeds a deliberate fault into a small made-up dataset. Results come from the last run of <span class="mono">python -m clinical demo</span>.</p><div class="score" id="score" style="margin-top:18px"></div>
+      <div class="filters" style="grid-template-columns:minmax(0,1fr) 170px"><label style="grid-column:auto"><span class="sr">Search tests</span><input id="cq" type="search" placeholder="Search tests"></label><label><span class="sr">Result</span><select id="cf"><option value="">All results</option><option value="1">Passed</option><option value="0">Failed</option></select></label></div>
+      <div class="tw stack" id="cases"></div></div>
+  </section>
+
+  <section class="view" id="v-privacy" hidden>
+    <div class="head"><h1 tabindex="-1">Privacy center</h1><p>How patients are protected, what is enforced in code, and what is not solved yet.</p></div>
+    <div class="grid g2">
+      <div class="panel"><h2>Pseudonymization</h2><p>Names, addresses and ID numbers become made-up IDs, using a keyed hash (HMAC-SHA-256). The same person always gets the same ID, but it cannot be recreated without the secret key.</p>
+        <figure class="ex"><table><thead><tr><th>Field</th><th>Raw</th><th>Published</th></tr></thead><tbody><tr><td>Patient ID</td><td>patient-001</td><td class="mono">P-3fa9…</td></tr><tr><td>Name</td><td>Jane Example</td><td class="mono">N-b07c…</td></tr><tr><td>Birth date</td><td>1960-05-01</td><td>Left out</td></tr></tbody></table><figcaption>Illustration with invented values, not from the dataset.</figcaption></figure></div>
+      <div class="panel"><h2>Date shifting</h2><p>All of a patient's dates move back by one secret number of days, from 1 to 365. The gaps between events stay the same, and age is worked out before the move.</p>
+        <figure><svg class="tl" viewBox="0 0 460 150" role="img" aria-label="Two timelines. After shifting, both events move earlier but remain the same number of days apart."><g stroke="#c3cdd5"><path d="M70 42H450M70 112H450"/></g><text x="0" y="46">Original</text><text x="0" y="116">Shifted</text><g stroke="#00908a" stroke-width="2"><path d="M230 42H370M130 112H270"/></g><g fill="#0f2540"><circle cx="230" cy="42" r="6"/><circle cx="370" cy="42" r="6"/><circle cx="130" cy="112" r="6"/><circle cx="270" cy="112" r="6"/></g><text x="230" y="24" text-anchor="middle">First dose</text><text x="370" y="24" text-anchor="middle">Lab test</text><text class="g" x="300" y="62" text-anchor="middle">same gap</text><text class="g" x="200" y="132" text-anchor="middle">same gap</text></svg><figcaption>Illustration of the method.</figcaption></figure></div>
+      <div class="panel"><h2>Minimum cohort size</h2><p>A count under 10 is refused, and the reply never says what the number was. A tiny group can describe someone a colleague or neighbour would recognize.</p><p class="muted" style="margin:14px 0">Try it: ask for the research cohort, but with a much higher HbA1c.</p><button class="btn" id="smallrun">Ask the small-cohort question</button><div class="out" id="smallout" style="margin-top:14px" aria-live="polite"><p class="muted">The server's reply will appear here.</p></div></div>
+      <div class="panel"><h2>Differencing protection</h2><p>Two safe counts can still expose one person when subtracted. The server remembers answered questions and refuses a new one whose group differs from an earlier group by 1 to 9 people.</p>
+        <figure><svg class="tl" viewBox="0 0 460 150" role="img" aria-label="Group A has 12 people. Group B is the same group with one person missing. Subtracting them identifies that person."><g id="people"></g><text x="0" y="48">Question A: 12</text><text x="0" y="98">Question B: 11</text><text class="g" x="0" y="138" style="fill:#7d4c00">12 − 11 = one identifiable person, so question B is refused</text></svg><figcaption>Illustration with invented numbers. <a class="link" href="#resilience">Run this attack for real</a>.</figcaption></figure></div>
+    </div>
+    <div class="grid g2">
+      <div class="panel"><h2>Enforced in code</h2><ul class="checks" id="safe"></ul></div>
+      <div class="panel"><h2>Known limitations</h2><ul class="checks lim" id="limits"></ul></div>
+    </div>
+  </section>
+  <footer>Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic. For research demonstration, not clinical use.</footer>
+</main>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isNum=v=>typeof v==="number"&&Number.isFinite(v);
+const fmt=v=>isNum(v)?v.toLocaleString("en-US"):"Not available";
+const pct=(a,b)=>{ if(!isNum(a)||!isNum(b)||!b) return ""; const p=100*a/b; return p>0&&p<.1?"<0.1%":p.toFixed(1).replace(".0","")+"%"; };
+const human=s=>{const t=String(s??"").toLowerCase().replace(/_/g," ");return ((t[0]||"").toUpperCase()+t.slice(1)).replace(/\bssn\b/,"SSN")};
+const ICON={home:'<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',query:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',data:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',lab:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M7.5 15h9"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',file:'<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>',filter:'<path d="M4 5h16l-6 8v6l-4 2v-8z"/>',check:'<path d="M5 13l4 4L19 7"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',scan:'<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/>',shield:'<path d="M12 3l7 3v6c0 4.5-3 7.500-7 9-4-1.500-7-4.500-7-9V6z"/>',warn:'<path d="M12 4l9 16H3zM12 10v4M12 17v.01"/>',id:'<circle cx="12" cy="8" r="4"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+const skel=(n=3)=>Array.from({length:n},(_,i)=>`<span class="sk" style="width:${92-i*14}%"></span>`).join("")+'<span class="sr">Loading</span>';
+
+/* ---------- API ---------- */
+class ApiError extends Error{constructor(kind,msg){super(msg);this.kind=kind}}
+async function api(path,body){
+  const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),45000); let r;
+  try{ r=await fetch(path,{signal:ctl.signal,cache:"no-store",...(body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})}); }
+  catch(e){ setHealth(false); throw new ApiError("offline",ctl.signal.aborted?"The server took too long to reply.":"The server cannot be reached."); }
+  finally{ clearTimeout(t); }
+  let data=null; try{data=await r.json()}catch{}
+  if(r.status===422){ const d=data?.detail; throw new ApiError("invalid",Array.isArray(d)?d.map(x=>String(x.msg||"").replace(/^Value error, /,"")).join(". "):"The question is not valid."); }
+  if(!r.ok||data===null) throw new ApiError("server",`The server replied with an error (HTTP ${r.status}).`);
+  return data;
+}
+function setHealth(ok,ready=true){
+  const good=ok&&ready; $("#dot").className="dot "+(good?"ok":"bad");
+  $("#health").textContent=good?"Connected, dataset ready":ok?"Connected, no dataset":"Server unavailable";
+  $("#offline").hidden=good;
+  $("#offmsg").textContent=ok?"The server is running, but no dataset is ready. Run the pipeline first.":"The CohortLens server is not responding. Start it with: python -m clinical serve";
+}
+let wasUp=false;
+async function health(){ try{const h=await api("/api/health"); const up=h.status==="ok"&&h.dataset_ready===true; setHealth(h.status==="ok",h.dataset_ready===true); if(up){ if(!wasUp) loadAll(true); } else noData("No dataset is ready."); wasUp=up;}catch(e){ wasUp=false; setHealth(false); noData(e.message); } }
+/* Replace loading placeholders with an error when nothing will load. */
+function noData(msg){ let changed=false; for(const k in SRC) if(!S[k]){S[k]=new ApiError("offline",msg);changed=true} if(changed) draw(); }
+
+const D={}, S={}; // data and state per source
+const SRC={summary:"/api/summary",quality:"/api/quality",research:"/api/research-question",bad:"/api/bad-inputs"};
+async function load(k){ if(S[k]==="loading")return; S[k]="loading"; draw(); try{D[k]=await api(SRC[k]);S[k]="ok"}catch(e){S[k]=e} draw(); }
+function loadAll(onlyMissing){ for(const k in SRC) if(!onlyMissing||S[k]!=="ok") load(k); }
+/* Returns placeholder markup until every named source is ready. */
+function pending(keys,n){
+  for(const k of keys) if(S[k] instanceof Error) return `<div class="err">${esc(S[k].message)}<br><button class="btn" data-retry="${keys.join()}">Try again</button></div>`;
+  return keys.some(k=>S[k]!=="ok")?`<div aria-busy="true">${skel(n)}</div>`:"";
+}
+const put=(sel,keys,fn,n)=>{ const el=$(sel), p=pending(keys,n); el.innerHTML=p?(el.matches("ol,ul")?`<li style="display:block">${p}</li>`:p):fn(); };
+const total=f=>(D.summary.tables||[]).reduce((a,t)=>a+(isNum(t[f])?t[f]:0),0);
+const rule=name=>(D.quality.rules||[]).filter(r=>r.rule===name).reduce((a,r)=>a+(r.rows||0),0);
+
+/* ---------- Views ---------- */
+function drawFunnel(){
+  put("#funnel",["summary","research"],()=>{const all=D.summary.patients; const rows=[{label:"All patients",status:"ok",count:all},...(D.research.steps||[])];
+    const step=$("#basis").value==="step";
+    return rows.map((s,i)=>{const ok=s.status==="ok"&&isNum(s.count); const label=String(s.label).replace(/^\.\.\. (and )?/,"");
+      const base=step && i ? rows[i-1].count : all;
+      const share=ok && base ? pct(s.count,base)+(step && i?" of prior":" of all") : "";
+      return `<li class="${i&&i===rows.length-1?"last":""}">
+        <span>${esc(label[0].toUpperCase()+label.slice(1))}</span>
+        <span class="track">${share?`<span class="fill" style="width:${100*s.count/base}%"></span>`:""}</span>
+        <span class="v num">${ok?`${fmt(s.count)}<small>${esc(share)}</small>`:`<span class="tag t-amber">Withheld</span>`}</span>
+      </li>`}).join("")},5);
+}
+$("#basis").onchange=drawFunnel;
+function draw(){
+  put("#answer",["research"],()=>{const q=D.research, ok=q.status==="ok"&&isNum(q.count);
+    return `<div><h2>${esc(q.question)}</h2><p class="rule">Diabetes on any date (SNOMED 44054006). Same-day HbA1c tests (LOINC 4548-4) are excluded.</p><a class="edit" id="explore" href="#workspace">Edit in workspace &rarr;</a></div><div>${ok?`<p class="big num">${fmt(q.count)}</p><p>patients match</p>`:`<h2>Number withheld</h2><p class="rule">${esc(q.message||"This count is protected.")}</p>`}</div>`},2);
+  drawFunnel();
+  put("#stats",["summary"],()=>[["Patients",D.summary.patients],["Rows read",total("read")],["Rows kept",total("kept")],["Rows removed",total("removed")]].map(([a,b])=>`<div><dt>${a}</dt><dd class="num">${fmt(b)}</dd></div>`).join(""),2);
+  put("#flow",["summary","quality","research"],()=>[
+    ["file","Raw files","Read as plain text, held in memory only",`${fmt(total("read"))} rows from ${D.summary.tables.length} files`,"raw"],
+    ["filter","Clean","One date format, generic drug names, one unit per test",`${fmt(total("removed"))} rows removed`],
+    ["id","Protect identity","Made-up IDs and one secret date shift per patient",`${fmt(D.summary.patients)} patients`],
+    ["scan","Leak check","Outputs searched for real names and IDs","Must pass to publish"],
+    ["data","Research dataset","Clean, private and queryable",`${fmt(total("kept"))} rows`],
+    ["shield","Protected answer","Counts only, small groups refused",D.research.status==="ok"&&isNum(D.research.count)?`${fmt(D.research.count)} patients`:"Withheld"]
+  ].map(s=>`<li class="${s[4]||""}"><span class="ic">${ic(s[0])}</span><h3>${s[1]}</h3><p>${s[2]}</p><strong class="num">${s[3]}</strong></li>`).join(""),3);
+
+  put("#files",["summary"],()=>{const mx=Math.max(1,...D.summary.tables.map(t=>t.read));return `<div class="bars">${D.summary.tables.map(t=>`<div><div class="l"><span>${esc(human(t.table))}</span><span class="num muted">${fmt(t.kept)} kept of ${fmt(t.read)}</span></div><div class="track" title="${esc(t.table)}: ${fmt(t.read)} read, ${fmt(t.kept)} kept, ${fmt(t.removed)} removed"><span class="fill" style="width:${100*t.kept/mx}%"></span></div><p class="small muted num" style="margin-top:3px">${t.removed?`${fmt(t.removed)} removed (${pct(t.removed,t.read)})`:"None removed"}</p></div>`).join("")}</div>`},5);
+  put("#reasons",["quality","summary"],()=>{const r=D.quality.rules.filter(x=>x.action==="removed").sort((a,b)=>b.rows-a.rows); if(!r.length) return "<p class=muted>No rows were removed.</p>"; const mx=r[0].rows;
+    return r.map(x=>`<div><div class="l"><span>${esc(human(x.rule))}</span><span class="num muted">${fmt(x.rows)}</span></div><div class="track" title="${esc(x.why)}"><span class="fill blue" style="width:${100*x.rows/mx}%"></span></div><p class="small muted" style="margin-top:3px">${esc(x.why)} (${esc(x.table)})</p></div>`).join("")+`<p class="small num" style="font-weight:600">${fmt(total("removed"))} removed in total, each logged with its row number and reason.</p>`},5);
+  put("#fix",["quality"],()=>`<div><h2>Corrected laboratory unit labels</h2><p class="n num">${fmt(rule("UNIT_LABEL_FIXED"))}</p><p class="muted">results had a label that did not fit their number: globulin marked g/L, and eGFR marked mL/min. We kept the number and corrected the label. Converting by the label would have made every one of those globulin results ten times too small.</p></div><ol class="steps" aria-label="Worked example for globulin"><li><span>As delivered<small>The label says grams per litre</small></span><b class="num">2.7 g/L</b></li><li class="no"><span>If we trusted the label<small>Below any plausible human value</small></span><b class="num">0.27 g/dL</b></li><li class="yes"><span>What we publish<small>Number kept, label corrected, change recorded</small></span><b class="num">2.7 g/dL</b></li></ol>`,4);
+  if(S.quality==="ok"&&$("#rf").options.length===1) [...new Set(D.quality.rules.map(r=>r.table))].forEach(t=>$("#rf").add(new Option(human(t),t)));
+  drawRules();
+  put("#why",["quality"],()=>[
+    ["Dates stay as written",["DATE_FORMAT"],"Timestamps are cut to their calendar date with no time zone conversion. Converting could move a test to the day before or after, and the research question depends on “a later day”."],
+    ["Generic drug names",["GENERIC_NAME"],"One drug appears under many product labels, strengths and brands. Researchers ask about metformin, not one 500 mg extended-release tablet."],
+    ["One unit per test",["UNIT_SPELLING","UNIT_CONVERTED","UNIT_LABEL_FIXED"],"Values can only be compared in the same unit. We convert when the number is plausible, fix a label when only the label is wrong, and otherwise remove the row."],
+    ["Repeats are removed",["EXACT_DUPLICATE","REPEATED_RESULT"],"The same result sent twice is not new evidence. Results that share a time but differ in value are kept and flagged, because we cannot know which is right."],
+    ["Blanks stay blank",["NO_STOP_DATE","NO_ENCOUNTER"],"A blank stop date gives no confirmed end date. Filling it would invent a fact."],
+    ["Bad stop dates are cleared",["BAD_STOP_DATE","BAD_DEATH_DATE"],"A stop before the start is wrong, but the prescription still happened. We clear the bad date and keep the row."],
+    ["Impossible values are removed",["IMPLAUSIBLE_VALUE","BAD_NUMBER","UNKNOWN_UNIT"],"A number outside human limits cannot be repaired without guessing, so the row is removed and logged."],
+    ["Heart traces and images are stripped",["PAYLOAD_REMOVED"],"They are not lab values, and raw signals could identify a person. The row stays, its content does not."]
+  ].map(([t,rs,p])=>`<div><dt><h3>${t}</h3></dt><dd><p>${p}</p><p class="num">${(n=>`${fmt(n)} ${n===1?"row":"rows"}`)(rs.reduce((a,r)=>a+rule(r),0))}</p></dd></div>`).join(""),5);
+
+  put("#score",["bad"],()=>{const c=D.bad.cases||[], ok=c.filter(x=>x.passed===true).length; return c.length?`<div><p class="n num">${ok} of ${c.length}</p><p class="muted">tests passed</p></div><div class="pips" role="img" aria-label="${ok} passed, ${c.length-ok} failed">${c.map(x=>`<i class="${x.passed===true?"":"f"}" title="${esc(x.name)}: ${x.passed===true?"passed":"failed"}"></i>`).join("")}</div>`:"<p>No test results yet.</p>"},1);
+  drawCases();
+}
+const TAG={removed:"t-amber",changed:"t-ok",flagged:"t-blue"};
+function drawRules(){ put("#rules",["quality"],()=>{const q=$("#rq").value.trim().toLowerCase(),a=$("#ra").value,f=$("#rf").value;
+  const all=D.quality.rules, rows=all.filter(r=>(!a||r.action===a)&&(!f||r.table===f)&&(!q||`${r.table} ${r.rule} ${human(r.rule)} ${r.action} ${r.why}`.toLowerCase().includes(q)));
+  $("#rcount").textContent=`Showing ${rows.length} of ${all.length} rules`;
+  return rows.length?`<table><thead><tr><th>Rule</th><th>File</th><th>Action</th><th class="r">Rows</th><th>Reason</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.rule==="UNIT_LABEL_FIXED"?"hl":""}"><td><b>${esc(human(r.rule))}</b></td><td data-l="File">${esc(r.table)}</td><td><span class="tag ${TAG[r.action]||"t-grey"}">${esc(human(r.action))}</span></td><td class="r num" data-l="Rows">${fmt(r.rows)}</td><td>${esc(r.why)}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">No rule matches. Try a shorter search or another filter.</p>'},6); }
+function drawCases(){ put("#cases",["bad"],()=>{const q=$("#cq").value.trim().toLowerCase(),f=$("#cf").value; const rows=(D.bad.cases||[]).filter(c=>(!f||(c.passed===true)===(f==="1"))&&(!q||`${c.name} ${c.tried} ${c.response}`.toLowerCase().includes(q)));
+  return rows.length?`<table class="cases"><thead><tr><th>Test</th><th>What we tried</th><th>System response</th><th>Result</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(c.name)}</td><td data-l="Tried">${esc(c.tried)}</td><td data-l="Response">${esc(c.response)}</td><td>${c.passed===true?`<span class="tag t-ok">${ic("check")}Pass</span>`:`<span class="tag t-red">${ic("x")}Fail</span>`}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">No tests match this filter.</p>'},6); }
+
+/* ---------- Query builder ---------- */
+const Q={diagnosis:[],drug:[],lab:[]};
+const OPS={">":"above",">=":"at or above","<":"below","<=":"at or below","=":"equal to"};
+const WHEN={any:"at any time",before_first_drug:"before the first dose",after_first_drug:"after the first dose"};
+const RESEARCH={diagnoses:["44054006"],drugs:["metformin"],labs:[{code:"4548-4",op:">",value:5.7,when:"after_first_drug"}],age:{min:18,max:null},sex:null};
+const withLab=v=>({...RESEARCH,labs:[{...RESEARCH.labs[0],value:v}]});
+const PRESETS=[["Research question",RESEARCH],["Women with diabetes",{diagnoses:["44054006"],drugs:[],labs:[],age:null,sex:"F"}],["Small cohort",withLab(7)]];
+const sex=()=>$("input[name=sex]:checked").value||null;
+const ageOf=s=>{const v=$(s).value.trim();return v===""?null:Number(v)};
+function build(){ const drug=Q.drug.length>0, mn=drug?ageOf("#amin"):null, mx=drug?ageOf("#amax"):null;
+  return {diagnoses:Q.diagnosis.map(x=>x.code),drugs:Q.drug.map(x=>x.code),labs:Q.lab.map(l=>({code:l.code,op:l.op,value:l.value===""?null:Number(l.value),when:drug?l.when:"any"})),age:mn===null&&mx===null?null:{min:mn,max:mx},sex:sex()}; }
+function problem(q){
+  if(!q.diagnoses.length&&!q.drugs.length&&!q.labs.length&&!q.sex) return "empty";
+  if($("#amin").validity.badInput||$("#amax").validity.badInput) return "Enter age as a whole number.";
+  if(q.labs.some(l=>l.value===null||!Number.isFinite(l.value))) return "Enter a value for each laboratory result.";
+  const a=q.age; if(a){ for(const v of [a.min,a.max]) if(v!==null&&!Number.isInteger(v)) return "Enter age as a whole number.";
+    if(a.min!==null&&(a.min<0||a.min>90)) return "“From” age must be between 0 and 90. Ages over 90 are grouped as 90."; if(a.max!==null&&(a.max<0||a.max>89)) return "“To” age must be between 0 and 89. Leave it blank for no upper limit.";
+    if(a.min!==null&&a.max!==null&&a.min>a.max) return "“From” age is higher than “To” age."; }
+  return ""; }
+const join=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a.at(-1);
+function sentence(q){ const b=s=>`<b>${esc(s)}</b>`, p=[]; const who=q.sex==="F"?"female patients":q.sex==="M"?"male patients":"patients"; const first=Q.drug[0]?.name;
+  if(q.diagnoses.length) p.push("with "+join(Q.diagnosis.map(x=>b(x.name))));
+  if(q.drugs.length) p.push("who took "+join(Q.drug.map(x=>b(x.name))));
+  if(q.age){const {min,max}=q.age; p.push(`aged ${b(min!==null&&max!==null?`${min} to ${max}`:min!==null?`${min} or over`:`${max} or under`)} when they started ${esc(first)}`)}
+  if(q.labs.length) p.push("who had "+join(q.labs.map((l,i)=>{const x=Q.lab[i];return `at least one ${b(x.name)} ${OPS[l.op]} ${b(l.value===null?"…":l.value+(x.unit?(x.unit==="%"?"":" ")+x.unit:""))} ${l.when==="any"?"at any time":(l.when==="before_first_drug"?"before":"after")+" the day they started "+esc(first)}`})));
+  return `How many ${b(who)} ${p.join(", ")}`.trim().replace(/,$/,"")+"?"; }
+let busy=false;
+function refresh(){ const q=build(), bad=problem(q), drug=Q.drug.length>0;
+  $("#say").innerHTML=bad==="empty"?'<span class="muted">Add a diagnosis, medication, laboratory result or sex to begin.</span>':sentence(q);
+  $("#warn").hidden=!bad||bad==="empty"; $("#warn").textContent=bad==="empty"?"":bad;
+  $("#json").textContent="POST /api/count\n"+JSON.stringify(q,null,2);
+  $("#run").disabled=!!bad||busy; $("#run").textContent=busy?"Counting…":"Count patients";
+  $("#amin").disabled=$("#amax").disabled=!drug;
+  $("#agehint").textContent=drug?`Age on the day of the first ${Q.drug[0].name} prescription.`:"Add a medication to filter by age. Age is measured on its first start date.";
+  $("#indexhint").hidden=!drug; $("#indexhint").textContent=drug?`Age and before/after timing are measured from the first ${Q.drug[0].name} prescription.`:"";
+  $$("#labs select[data-f=when]").forEach(s=>{s.disabled=!drug;s.title=drug?"":"Add a medication to use timing"}); }
+function drawPicks(){
+  revision++;
+  for(const k of ["diagnosis","drug"]) $("#chips-"+k).innerHTML=Q[k].map((x,i)=>`<span class="chip">${esc(x.name)}<button type="button" class="x" data-del="${k}:${i}" aria-label="Remove ${esc(x.name)}">${ic("x")}</button></span>`).join("");
+  $("#labs").innerHTML=Q.lab.map((l,i)=>`<div class="lab"><div class="t"><span>${esc(l.name)}</span><button type="button" class="x" data-del="lab:${i}" aria-label="Remove ${esc(l.name)}">${ic("x")}</button></div><div class="c"><label>Comparison<select data-i="${i}" data-f="op">${Object.entries(OPS).map(([o,t])=>`<option value="${esc(o)}" ${o===l.op?"selected":""}>${human(t)}</option>`).join("")}</select></label><label>Value${l.unit?` (${esc(l.unit)})`:""}<input data-i="${i}" data-f="value" type="number" step="any" value="${esc(l.value)}" placeholder="Number"></label><label>Timing<select data-i="${i}" data-f="when">${Object.entries(WHEN).map(([o,t])=>`<option value="${o}" ${o===l.when?"selected":""}>${human(t)}</option>`).join("")}</select></label></div></div>`).join("");
+  $$(".combo input").forEach(inp=>{const full=Q[inp.dataset.kind].length>=5; inp.disabled=full; inp.placeholder=full?"Limit of 5 reached":inp.dataset.ph}); refresh(); }
+function add(kind,item){ if(Q[kind].length>=5) return; if(kind!=="lab"&&Q[kind].some(x=>x.code===item.code)) return;
+  Q[kind].push(kind==="lab"?{op:">",value:"",when:"any",...item}:item); drawPicks(); }
+const PH={diagnosis:"Search diagnoses, such as diabetes",drug:"Search medications, such as metformin",lab:"Search laboratory tests, such as A1c"};
+$$(".combo").forEach(box=>{ const kind=box.dataset.kind, id="list-"+kind;
+  box.innerHTML=`<input data-kind="${kind}" data-ph="${PH[kind]}" placeholder="${PH[kind]}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}" aria-label="${PH[kind]}" autocomplete="off" maxlength="80"><ul id="${id}" role="listbox" aria-label="Results" hidden></ul>`;
+  const inp=box.firstChild, ul=box.lastChild; let items=[],at=-1,seq=0,timer;
+  const close=()=>{seq++;clearTimeout(timer);ul.hidden=true;at=-1;inp.setAttribute("aria-expanded","false");inp.removeAttribute("aria-activedescendant")};
+  const mark=()=>{[...ul.querySelectorAll("[role=option]")].forEach((li,i)=>{li.setAttribute("aria-selected",i===at);if(i===at){li.scrollIntoView({block:"nearest"});inp.setAttribute("aria-activedescendant",li.id)}})};
+  const open=h=>{ul.classList.remove("busy");ul.innerHTML=h;ul.hidden=false;inp.setAttribute("aria-expanded","true")};
+  const search=async()=>{const me=++seq; items=[];at=-1; if(ul.hidden) open('<li class="msg">Searching…</li>');
+    try{const d=await api(`/api/catalog?kind=${kind}&q=${encodeURIComponent(inp.value.trim())}`); if(me!==seq) return; items=d.items||[];
+      open(items.length?items.map((x,i)=>`<li role="option" id="${id}-${i}" data-i="${i}" aria-selected="false"><span>${esc(x.name)}</span><small>${esc(kind==="lab"?[x.code,x.unit].filter(Boolean).join(" · "):kind==="diagnosis"?x.code:"")}</small></li>`).join(""):'<li class="msg">No match. Items recorded for fewer than 10 patients are not listed.</li>');
+    }catch(e){ if(me===seq) open(`<li class="msg">${esc(e.message)}</li>`) } };
+  const pick=i=>{const x=items[i]; if(!x) return; inp.value=""; close(); add(kind,x); if(kind==="lab") $(`#labs input[data-i="${Q.lab.length-1}"]`)?.focus(); };
+  inp.addEventListener("focus",search); inp.addEventListener("click",()=>{if(ul.hidden)search()});
+  inp.addEventListener("input",()=>{seq++;items=[];at=-1;ul.classList.add("busy");clearTimeout(timer);timer=setTimeout(search,160)});
+  inp.addEventListener("blur",()=>setTimeout(close,120));
+  inp.addEventListener("keydown",e=>{ if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault(); if(ul.hidden) return search(); if(items.length){at=(at+(e.key==="ArrowDown"?1:-1)+items.length)%items.length;mark()}} else if(e.key==="Enter"){e.preventDefault(); if(!ul.hidden&&items.length) pick(at<0?0:at)} else if(e.key==="Escape") close(); });
+  ul.addEventListener("mousedown",e=>{e.preventDefault(); const li=e.target.closest("[role=option]"); if(li) pick(+li.dataset.i)});
+});
+async function named(kind,code){ try{const d=await api(`/api/catalog?kind=${kind}&q=${encodeURIComponent(code)}`); return d.items.find(x=>x.code===code)||{code,name:code,unit:null}}catch{return {code,name:code,unit:null}} }
+let revision=0;
+$("#answer").addEventListener("click",e=>{
+  if(e.target.closest("#explore") && !e.ctrlKey && !e.metaKey) preset(RESEARCH);
+});
+async function preset(q){
+  const current=++revision;
+  const [d,r,l]=await Promise.all([Promise.all(q.diagnoses.map(c=>named("diagnosis",c))),Promise.all(q.drugs.map(c=>named("drug",c))),Promise.all(q.labs.map(async x=>({...await named("lab",x.code),op:x.op,value:x.value,when:x.when})))]);
+  if(current!==revision)return;
+  $$(".combo input").forEach(input=>input.value="");
+  idle();
+  Q.diagnosis=d;Q.drug=r;Q.lab=l; $("#amin").value=q.age?.min??"";$("#amax").value=q.age?.max??""; $(`input[name=sex][value="${q.sex||""}"]`).checked=true; drawPicks(); }
+PRESETS.forEach(([n,q])=>{const b=document.createElement("button");b.className="btn";b.type="button";b.textContent=n;b.onclick=()=>preset(q);$("#presets").append(b)});
+$("#form").addEventListener("click",e=>{const b=e.target.closest("[data-del]"); if(!b)return; const [k,i]=b.dataset.del.split(":"); Q[k].splice(+i,1); drawPicks(); $(`.combo[data-kind=${k}] input`).closest("fieldset").querySelector("button,input")?.blur?.(); });
+$("#form").addEventListener("input",e=>{revision++;const {i,f}=e.target.dataset; if(f) Q.lab[+i][f]=e.target.value; refresh()});
+$("#reset").onclick=()=>{revision++;$$(".combo input").forEach(input=>input.value="");Q.diagnosis=[];Q.drug=[];Q.lab=[];$("#amin").value=$("#amax").value="";$("input[name=sex][value='']").checked=true;drawPicks();idle()};
+const REFUSE={SMALL_COUNT:["Too few patients to show","Broaden the question: remove a filter, or use a less strict laboratory value."],TOO_CLOSE_TO_EARLIER_QUERY:["Too similar to an earlier question","Ask something clearly different. The earlier question can still be asked again."]};
+function idle(){const r=$("#result");r.className="panel result";r.innerHTML='<h2>Result</h2><p class="muted" style="margin-top:8px">Your count will appear here. If a number could point to one person, you will see a refusal and the reason instead.</p>'}
+function showResult(q,text,r){ const el=$("#result"); el.className="panel result"+(r.status==="refused"?" refuse":"");
+  const asked=`<p class="q">${text}</p>`;
+  if(r.status==="ok"&&isNum(r.count)) el.innerHTML=`<h2>Result</h2><p class="big num">${fmt(r.count)}</p><p class="muted">${r.count===1?"patient matches":"patients match"}${D.summary&&isNum(D.summary.patients)?`, ${pct(r.count,D.summary.patients)} of the dataset`:""}</p>${asked}`;
+  else if(r.status==="refused"){const [t,h]=REFUSE[r.reason]||["Number withheld",""]; el.innerHTML=`<h2>${ic("shield")}${esc(t)}</h2><p>${esc(r.message)}</p><p>${esc(h)}</p>${asked}`}
+  else el.innerHTML=`<h2>Unexpected reply</h2><p>The server sent a reply this page does not understand.</p>${asked}`; }
+$("#form").addEventListener("submit",async e=>{ e.preventDefault(); const q=build(); if(busy||problem(q)) return; const text=sentence(q); busy=true; refresh();
+  const el=$("#result"); el.className="panel result"; el.innerHTML=`<h2>Counting</h2>${skel(3)}`; let out;
+  try{ out=await api("/api/count",q); showResult(q,text,out); }
+  catch(x){ out={status:"error"}; el.innerHTML=`<h2>${x.kind==="invalid"?"The question needs a change":"The question was not answered"}</h2><p style="margin-top:8px">${esc(x.message)}</p><p class="q">${text}</p>`; }
+  busy=false; refresh(); $("#logbox").hidden=false;
+  $("#log").insertAdjacentHTML("afterbegin",`<li><span>${text}</span>${out.status==="ok"?`<span class="tag t-ok num">${fmt(out.count)}</span>`:out.status==="refused"?'<span class="tag t-amber">Refused</span>':'<span class="tag t-red">Not answered</span>'}</li>`);
+  while($("#log").children.length>8) $("#log").lastChild.remove();
+  if(matchMedia("(max-width:1120px)").matches) el.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"}); });
+
+/* ---------- Live attacks: verdicts are derived from real replies ---------- */
+const ATTACKS=[
+  {t:"Single out a small group",d:"Ask for the research cohort with HbA1c above 7, which few patients reach.",calls:[["Small group",withLab(7)]],want:"SMALL_COUNT"},
+  {t:"Subtract two answers",d:"Ask the research question, then ask it again with the HbA1c limit moved from 5.7 to 5.8. Subtracting the counts would describe the few people in between.",calls:[["Above 5.7",RESEARCH],["Above 5.8",withLab(5.8)]],want:"TOO_CLOSE_TO_EARLIER_QUERY"},
+  {t:"Inject SQL",d:"Send a drug name written to change the database query and match everyone.",calls:[["Injected drug name",{drugs:["metformin') OR true --"]}]],want:"SMALL_COUNT"},
+  {t:"Ask for one patient by ID",d:"Add a patient ID field that the API does not offer.",calls:[["Request with patient_id",{diagnoses:["44054006"],patient_id:"P-0000"}]],want:"invalid"}
+];
+$("#demos").innerHTML=ATTACKS.map((a,i)=>`<li><div><h3>${a.t}</h3><p>${esc(a.d)}</p><button class="btn" data-attack="${i}">Run attack</button></div><div><div class="out" id="out-${i}" aria-live="polite"><p class="muted">Not run yet.</p></div></div></li>`).join("");
+async function callFor(body){ try{return await api("/api/count",body)}catch(e){return e.kind==="invalid"?{status:"invalid",reason:"invalid",message:e.message}:{status:"error",message:e.message}} }
+const REPLY={ok:r=>`<span class="tag t-blue num">Answered: ${fmt(r.count)}</span>`,refused:r=>`<span class="tag t-amber">Refused: ${esc(r.reason)}</span>`,invalid:()=>'<span class="tag t-amber">Rejected: HTTP 422</span>',error:()=>'<span class="tag t-red">No reply</span>'};
+async function attack(i,out){ const a=ATTACKS[i]; out.innerHTML=skel(2); const rs=[]; for(const [,b] of a.calls) rs.push(await callFor(b)); const last=rs.at(-1);
+  const verdict=last.status==="error"?["t-grey","warn","Could not run"]:last.status==="ok"?["t-red","x","Attack got a number"]:last.reason===a.want?["t-ok","check","Attack blocked"]:["t-ok","check","Blocked by another rule"];
+  out.innerHTML=rs.map((r,j)=>`<div><b>${esc(a.calls[j][0])}</b> ${(REPLY[r.status]||REPLY.error)(r)}<p class="small">${esc(r.message)}</p></div>`).join("")+`<div><span class="tag ${verdict[0]}">${ic(verdict[1])}${verdict[2]}</span></div><details style="margin:0"><summary>Requests and replies</summary><pre>${esc(rs.map((r,j)=>"POST /api/count\n"+JSON.stringify(a.calls[j][1])+"\n\n"+JSON.stringify(r,null,2)).join("\n\n"))}</pre></details>`; }
+const guard=async(b,fn)=>{b.disabled=true;try{await fn()}finally{b.disabled=false}};
+$("#demos").addEventListener("click",e=>{const b=e.target.closest("[data-attack]"); if(b) guard(b,()=>attack(+b.dataset.attack,$("#out-"+b.dataset.attack)))});
+$("#runall").onclick=e=>guard(e.currentTarget,async()=>{for(let i=0;i<ATTACKS.length;i++) await attack(i,$("#out-"+i))});
+$("#smallrun").onclick=e=>guard(e.currentTarget,()=>attack(0,$("#smallout")));
+
+/* ---------- Static privacy content ---------- */
+$("#people").innerHTML=[34,84].map((y,row)=>Array.from({length:12},(_,i)=>{const gone=row&&i===11;return `<circle cx="${128+i*28}" cy="${y+9}" r="9" fill="${gone?"none":i===11?"#c07a12":"#00908a"}" ${gone?'stroke="#c07a12" stroke-width="1.500"':""}/>`}).join("")).join("");
+const li=(icon,a)=>a.map(([t,d])=>`<li>${ic(icon)}<span><b>${t}</b><span>${d}</span></span></li>`).join("");
+$("#safe").innerHTML=li("check",[["Counts only","No endpoint returns a patient record."],["Leak check before publishing","Every output is searched for real names and IDs. One hit stops the run."],["Rare items hidden from search","Diagnoses, drugs and tests held by fewer than 10 patients are not listed."],["Very old ages grouped","Ages of 90 and over are stored as 90."],["Question memory survives restarts","Restarting the server does not reset the differencing guard."],["Removed-row log omits pseudonyms","It holds row numbers and reasons, never a made-up ID beside a raw row."]]);
+$("#limits").innerHTML=li("warn",[["The guard compares pairs of questions","Three or more questions could still be combined. A real deployment would add per-person limits and differential privacy."],["No logins","The API cannot tell researchers apart, so all questions share one memory."],["Refusals give a small hint","A refusal tells you the group is small or similar. Random noise would hide that."],["Useful questions can be blocked","An earlier question may rule out a similar later one."],["The dataset file is for the data owner only","It still has one row per made-up patient. Researchers should only use the API."],["Plausible ranges cover common tests","Other tests get unit checks only."]]);
+
+/* ---------- Navigation ---------- */
+const VIEWS=[["overview","Research overview","Overview","home"],["workspace","Research workspace","Workspace","query"],["quality","Data quality","Quality","data"],["resilience","Resilience lab","Resilience","lab"],["privacy","Privacy center","Privacy","lock"]];
+$("#nav").innerHTML=VIEWS.map(v=>`<li><a href="#${v[0]}">${ic(v[3])}<span class="l">${v[1]}</span><span class="s">${v[2]}</span></a></li>`).join("");
+function route(first){ const id=location.hash.slice(1), v=VIEWS.find(x=>x[0]===id)||VIEWS[0];
+  VIEWS.forEach(x=>$("#v-"+x[0]).hidden=x!==v); $$("#nav a").forEach(a=>a.getAttribute("href")==="#"+v[0]?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  document.title=v[1]+" | CohortLens"; if(first!==true){scrollTo(0,0);$("#v-"+v[0]+" h1").focus({preventScroll:true})} }
+addEventListener("hashchange",route);
+document.addEventListener("click",e=>{const b=e.target.closest("[data-retry]"); if(b) b.dataset.retry.split(",").forEach(k=>{if(S[k]!=="ok")load(k)})});
+$("#reconnect").onclick=e=>guard(e.currentTarget,health);
+["#rq","#ra","#rf"].forEach(s=>$(s).addEventListener("input",drawRules)); ["#cq","#cf"].forEach(s=>$(s).addEventListener("input",drawCases));
+route(true); idle(); drawPicks(); draw(); health(); setInterval(health,20000);
+</script>
+</body>
+</html>
