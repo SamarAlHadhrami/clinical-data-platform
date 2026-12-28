@@ -39,8 +39,18 @@ def _unit_changes(con) -> list[dict]:
         GROUP BY code, raw_unit, standard, unit_step HAVING count(DISTINCT pid) >= ?
         ORDER BY count(*) DESC, code""", [MIN_PATIENTS]).fetchall()
     return [{"code": code, "name": name, "label": label, "unit": unit, "rule": rule, "rows": n,
-             "before": [round(v, 2) for v in before], "after": [round(v, 2) for v in after], "possible": [lo, hi]}
+             "before": [round(v, 2) for v in before], "after": [round(v, 2) for v in after], "possible": [lo, hi],
+             "note": CONFIG["labs"].get(code, {}).get("note"),
+             "if_label_trusted": _trusting_the_label(code, label, unit, before[1])}
             for code, name, label, unit, rule, n, before, after, lo, hi in rows]
+
+
+def _trusting_the_label(code: str, label: str, unit: str, median: float) -> float | None:
+    """The middle value, had we believed the label. None if that unit cannot be turned into the published one."""
+    if label == unit:
+        return round(median, 2)
+    convert = CONFIG["labs"].get(code, {}).get("convert", {}).get(label)
+    return round(median * convert["factor"] + convert["offset"], 2) if convert else None
 
 
 def _swapped_together(con) -> list[dict]:

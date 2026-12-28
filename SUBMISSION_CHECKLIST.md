@@ -1,5 +1,7 @@
 # Submission checklist
 
+*This records the submitted version, commit 7c11f74. For version 2, see the README.*
+
 Based on the official Problem 3 brief. Deadline: 28 Dec 2026, 7:00 PM IST.
 
 ## Judging criteria

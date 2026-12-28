@@ -1,98 +1,153 @@
-# CohortLens
+<h1 align="center">CohortLens</h1>
+<p align="center"><b>Clinical Data &amp; Privacy Intelligence</b><br>Raw patient files in. Safe, traceable answers out. Never a patient.</p>
 
-**Clinical Data & Privacy Intelligence.** Our Mini Clinical Data Platform for Dumroo Hackathon 2026, Problem 3. It turns four raw patient CSV files into one clean, private dataset, and answers count questions without showing any patient.
+<p align="center">
+  <!-- LIVE DEMO: after deploying, replace this line with <b><a href="https://YOUR-NAME.onrender.com">Live demo</a></b><br> -->
+  <b>Live demo: being set up</b> (<a href="#put-it-online">deploy your own copy</a>)<br>
+  <a href="docs/media/CohortLens-demo.mp4">Demo video</a> (2 minutes, shows the submitted version) ·
+  <a href="docs/ONE_PAGE.md">Design, limits and AI log</a> ·
+  <a href="https://github.com/SamarAlHadhrami/clinical-data-platform/commit/7c11f7487b32b7607a8570ab7590964da5582090">Original submission</a>
+</p>
 
-**Answer to the research question on the official data: 66 patients.**
+[![tests](https://github.com/SamarAlHadhrami/clinical-data-platform/actions/workflows/tests.yml/badge.svg?branch=enhanced-demo)](https://github.com/SamarAlHadhrami/clinical-data-platform/actions/workflows/tests.yml)
 
-The question asks how many patients had a diabetes diagnosis (SNOMED 44054006) on any date, were at least 18 at their earliest metformin start, and later had HbA1c (LOINC 4548-4) strictly above 5.7%. We use the calendar day as written. Including same-day tests would raise the result to 70.
+> **Which version is this?** This is the `enhanced-demo` branch, version 2. It was written after the hackathon deadline. The version submitted to Dumroo Hackathon 2026, Problem 3, is commit [`7c11f74`](https://github.com/SamarAlHadhrami/clinical-data-platform/commit/7c11f7487b32b7607a8570ab7590964da5582090) on `main` and has not changed.
 
-On the official files the pipeline read 1,891,032 rows, kept 1,889,759 and logged 1,273 removals. The cohort narrowed from 3,539 patients to 382 with diabetes, 215 with metformin, 215 eligible adults and 66 qualifying patients. All displayed counts come from the local API.
+![Research overview on the official dataset](docs/images/overview.png)
 
-[Design, limitations and AI log](docs/ONE_PAGE.md) | [Demo guide](DEMO.md) | [Submission checklist](SUBMISSION_CHECKLIST.md)
+## The answer
 
-## Set up
+> How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?
 
-You need Python 3.10 or newer.
+**66 patients**, on the official data. Counting same-day tests by mistake would give 70.
+
+| How we know | Result |
+|---|---|
+| Separate script that shares no code with the pipeline | 66 |
+| Generated datasets where the right answer is known in advance | 8 of 8 match, including every removed row |
+| Same data with another secret key, so other IDs and other date shifts | Same answer, same gaps, same ages |
+| Bad inputs planted on purpose | 17 of 17 handled |
+| Automatic tests | 67 of 67 pass |
+
+On the official files the pipeline read 1,891,032 rows, kept 1,889,759 and logged a reason for each of the 1,273 it removed.
+
+## What makes it different
+
+**It adds up your questions.** Two safe counts can be subtracted to describe one person, and so can three. On the official data, "patients with diabetes", then "women with diabetes", then "men with diabetes who have a blood pressure reading" isolates 3 people, although no two of those groups are close. CohortLens refuses the third question.
+
+![A refused question](docs/images/refusal.png)
+
+**It proves its unit fixes.** In 12,773 blood samples, globulin and total protein carry each other's unit label. Trusting the labels would publish values that are not possible in a human. CohortLens repairs both and shows the evidence.
+
+![Unit labels that were not trusted](docs/images/units.png)
+
+**It can be traced.** Every input file and the rule set have a SHA-256 fingerprint. The same files and rules always give the same run ID.
+
+![Research workspace with a comparison](docs/images/workspace.png)
+
+**You can attack it.** The Resilience lab sends five real attacks to the server and shows the real replies.
+
+![Resilience lab](docs/images/resilience.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[4 raw CSV files] --> B[Load as text<br>in memory]
+    B --> C[Clean<br>dates, drugs, units, repeats]
+    C --> D[Made-up IDs<br>and date shift]
+    D --> E{Leak check}
+    E -- a real name or ID found --> X[Stop. Publish nothing]
+    E -- clean --> F[(research.duckdb)]
+    C --> R[removed_rows.csv<br>quality_report.json]
+    F --> G{Disclosure guard}
+    H[(Question history)] <--> G
+    G -- safe --> I[Count]
+    G -- unsafe --> J[Refusal with a reason]
+    K[CohortLens page] --> L[Rate limits] --> G
+```
+
+| Before a number is shown | |
+|---|---|
+| Group size | At least 10 patients |
+| Two answers | Never differ by 1 to 9 patients |
+| Three answers | No sum or difference describes 1 to 9 patients |
+| All answers together | No weighted mix isolates a small cell, or two of them |
+| Comparisons | Every part is safe, or no part is shown |
+| Memory | Written to disk before the number is returned, so a restart does not clear it |
+
+## Quick start
+
+Python 3.10 or newer.
 
 ```
 python -m venv .venv
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-# On macOS or Linux use this activation command instead
-# source .venv/bin/activate
+.\.venv\Scripts\Activate.ps1          (Windows)
+source .venv/bin/activate             (Mac or Linux)
 python -m pip install -r requirements.txt
 ```
 
-Download the synthetic dataset linked on page 1 of the official Dumroo Problem 3 brief and unzip it outside the repository. Point --data to the folder containing patients.csv, conditions.csv, medications.csv and observations.csv. Never use real patient data. Run commands from the repository root. On Windows you can substitute .venv/Scripts/python.exe for python if activation is disabled.
-
-## Run the pipeline (one command, any folder with the same layout)
+**With the official data.** Download it from the problem statement and unzip it. It is not in this repository.
 
 ```
 python -m clinical run --data path/to/coherent-clinical-data-csv
-```
-
-It takes about 15 seconds and prints the rows removed, the rules used and the answer. Results go to `out/`:
-
-| File | What it holds |
-|---|---|
-| `research.duckdb` | The clean, private dataset |
-| `removed_rows.csv` | Every removed row: file, row number, reason. Data rows are counted from 1, without the header. For `MALFORMED_LINE` it is the line number |
-| `quality_report.json` | Rows read, kept and removed, and how many rows each rule touched |
-
-## Open CohortLens
-
-```
-python -m clinical demo           (once, records the bad input tests)
+python -m clinical demo
 python -m clinical serve
 ```
 
-Open [CohortLens](http://localhost:8000/). Choose **Edit in workspace** to reproduce the question, then select **Count patients**. Change the threshold to 5.8 to demonstrate differencing protection on the official data. The page is one file, `frontend/index.html`, with no build step and nothing loaded from the internet. Every result comes from the API.
+**Without it.** This makes invented patients and prints the right answer first, so you can check ours.
 
-| Section | What it shows |
+```
+python -m clinical sample --data sample --seed 7
+python -m clinical run --data sample
+```
+
+Then open http://localhost:8000. The run takes about 15 seconds on the official data.
+
+| Command | What it does |
 |---|---|
-| Research overview | The question, the answer, how the cohort narrows, and the pipeline |
-| Research workspace | Build a question from diagnoses, drugs, labs, age, sex and timing, then count |
-| Data quality | Rows read, kept and removed, and every cleaning rule with its reason |
-| Resilience lab | The recorded bad input tests, and four attacks you can run live |
-| Privacy center | How patients are protected, and what is not solved yet |
+| `python -m clinical ask` | Shows the research question again |
+| `python -m clinical host` | Starts the public demo with invented patients |
+| `python -m pytest` | Runs the automatic tests |
+| `python tests/verify_answer.py path/to/folder` | Checks 66 with separate code |
+| `python tests/browser_check.py http://localhost:8000` | Clicks through the whole page in a real browser (needs `playwright`) |
 
-See `DEMO.md` for a two-minute tour.
+## Put it online
 
-## Other commands
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/SamarAlHadhrami/clinical-data-platform/tree/enhanced-demo)
 
-```
-python -m clinical ask            show the research question again
-python -m clinical demo           run all 14 bad input tests
-python -m clinical serve          start the API at http://localhost:8000
-python -m pytest                  run the automatic tests
-python tests/verify_answer.py path/to/folder     check 66 with separate code
-```
+`render.yaml` holds every setting, and the free plan is enough: the server peaked at 130 MB in our test. **No dataset is uploaded.** On its first start the server invents 900 patients with the same kinds of faults as the official files, runs the real pipeline, and refuses to start if the answer is not the known one.
 
-Ask your own question by sending JSON to `POST /api/count`. The page `http://localhost:8000/docs` lets you try it.
+The free plan clears its disk on restart. The dataset, the secret key and the question history live and are lost together, so an old answer never describes the new patients. That is why the demo's numbers change, and are never 66 by design.
 
-## Privacy boundaries
+A free server sleeps when unused, so the first visit can take about a minute.
 
-Run one local server process per dataset. Stop it before rebuilding. For a separate dataset, supply matching `--out` and `--private` paths to the pipeline and server, and the same `--out` to the demo. Protect those directories even if you choose custom paths. The API has no authentication or rate limits. The differencing check compares pairs within one shared history. It cannot guarantee safety across multiple releases or arbitrary combinations of questions. The leak scan checks known identifiers and name patterns and may miss novel free text.
+## Privacy: what this does not do
 
-## The secret key
+- **This is not complete anonymity.** `research.duckdb` has one row per made-up patient. Keep it, `out/` and `private/` with the data owner. Researchers should only use the API.
+- A small group spread over three or more cells, reached with four or more answers, could get past the guard. Differential privacy would close this.
+- There are no logins. Sessions and rate limits slow people down but do not say who they are.
+- A refusal is a small hint. Old questions can block useful new ones.
+- Run one server per dataset. Publishing two versions of the same dataset is not covered.
+- The leak check finds known names and IDs. It may miss new free text.
 
-The first run makes `private/pseudonym.key`. The same key always gives the same made-up IDs. You can set `CLINICAL_KEY` instead. The `private/` and `out/` folders are in `.gitignore`. Never upload them.
-
-`private/question_history.jsonl` is the API's memory of past questions. Deleting it resets the differencing guard, so only the data owner should do that.
+`private/pseudonym.key` makes the made-up IDs. Deleting `private/question_history.jsonl` resets the guard, so only the data owner should do that.
 
 ## Where things are
 
 | File | Job |
 |---|---|
-| `clinical/ingest.py` | Read the CSV files, log broken lines |
-| `clinical/normalize.py` | Cleaning rules |
-| `clinical/config/rules.json` | Units, safe ranges, brand names. Change rules here |
-| `clinical/drugs.py` | Generic drug names |
+| `clinical/ingest.py`, `normalize.py`, `drugs.py` | Read and clean |
+| `clinical/config/rules.json` | Units, possible ranges, brand names. Change rules here |
 | `clinical/privacy.py` | Made-up IDs, date shifts, leak check |
+| `clinical/provenance.py` | Fingerprints, and the evidence for unit changes |
 | `clinical/pipeline.py` | Runs the steps in order |
-| `clinical/query.py` | Safe counting and the differencing guard |
-| `clinical/api.py` | Web API |
-| `clinical/badinputs.py` | The 14 bad input tests |
-| `frontend/index.html` | The CohortLens web page |
+| `clinical/guard.py` | Decides if a number is safe with all earlier ones |
+| `clinical/query.py`, `api.py`, `limits.py` | Counting, web API, request limits |
+| `clinical/sample.py`, `hosted.py` | Invented patients, public demo |
+| `clinical/badinputs.py` | The 17 bad input tests |
+| `frontend/index.html` | The page. One file, nothing loaded from other sites |
 
-Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic.
+![Phone layout](docs/images/phone.png)
+
+Data: [Coherent Data Set](https://registry.opendata.aws/synthea-coherent-data/), MITRE, CC BY 4.0. All patients are synthetic. Screenshots show the official data, except the phone layout, which shows invented patients.

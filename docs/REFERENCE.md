@@ -94,12 +94,22 @@ Reply, refused:
 ```json
 {"status":"refused","count":null,"reason":"SMALL_COUNT","message":"Fewer than 10 patients match, so no number is shown."}
 ```
-`reason` is `SMALL_COUNT` or `TOO_CLOSE_TO_EARLIER_QUERY`.
+`reason` is `SMALL_COUNT`, `TOO_CLOSE_TO_EARLIER_QUERY`, `COMBINATION_RISK` or `QUESTION_BUDGET_SPENT`.
 A badly formed question returns HTTP 422.
+
+**POST /api/compare**: `{"question": {...}, "by": "sex"}` or `"by": "age_band"`. Every part or none:
+```json
+{"status":"ok","count":66,"reason":null,"message":"66 patients compared.",
+ "parts":[{"label":"Female","count":27},{"label":"Male","count":39}]}
+```
+
+**GET /api/meta**: version, dataset name and the privacy policy in force. **GET /api/provenance**: run ID, file fingerprints and the evidence for unit changes.
+
+Too many requests return HTTP 429 with a `Retry-After` header. A question over 16 KB returns HTTP 413.
 
 **GET /api/bad-inputs**
 ```json
-{"cases":[{"name":"Impossible date","tried":"...","response":"...","passed":true}]}
+{"cases":[{"name":"Impossible date","tried":"...","response":"...","passed":true,"why":"..."}]}
 ```
 
 ## 6. Prompt to paste into ChatGPT or Lovable
