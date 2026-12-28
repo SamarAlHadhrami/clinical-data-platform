@@ -62,6 +62,8 @@ flowchart LR
     H[(Question history)] <--> F
     F -- safe --> G[Count]
     F -- unsafe --> J[Refusal with a reason]
+    G ~~~ Z["#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;#nbsp;"]
+    style Z fill:none,stroke:none
 ```
 
 | Layer | Technology |
