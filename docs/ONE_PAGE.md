@@ -53,7 +53,8 @@ Load all files as text -> clean -> replace identities -> search for leaks -> pub
 7. The submitted version missed half of a fault. It fixed the globulin label, but published 12,773 total protein values ten times too high. Checking the middle value of every test found it. The answer of 66 does not use protein.
 8. The submitted guard could be beaten with three questions, which isolated 3 people in the official data.
 9. The first fix for that was not enough either. An attack test that tries every sum of three answers found a group it missed. Now those sums are checked directly.
-10. The raw data was unzipped into `docs/`, which `.gitignore` did not cover. Now all `.csv` files are ignored.
+10. A blank Unix line inside a Windows file stopped the load on Linux only. The first automatic run on GitHub caught it.
+11. The raw data was unzipped into `docs/`, which `.gitignore` did not cover. Now all `.csv` files are ignored.
 
 **Changed or rejected:**
 - Rejected DuckDB's relaxed reading mode. It avoids the crash, but silently accepts damaged rows.

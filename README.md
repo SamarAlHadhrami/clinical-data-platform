@@ -27,7 +27,7 @@
 | Generated datasets where the right answer is known in advance | 8 of 8 match, including every removed row |
 | Same data with another secret key, so other IDs and other date shifts | Same answer, same gaps, same ages |
 | Bad inputs planted on purpose | 17 of 17 handled |
-| Automatic tests | 67 of 67 pass |
+| Automatic tests | 79 of 79 pass, on Windows and Linux |
 
 On the official files the pipeline read 1,891,032 rows, kept 1,889,759 and logged a reason for each of the 1,273 it removed.
 

@@ -82,7 +82,7 @@ def main() -> int:
             import uvicorn
             from .api import create_app
             uvicorn.run(create_app(args.out, args.private), port=args.port)
-    except (BadFolder, LeakFound, HistoryDamaged, ValidationError, duckdb.IOException) as error:
+    except (BadFolder, LeakFound, HistoryDamaged, ValidationError, duckdb.Error) as error:
         print(f"Stopped: {error}", file=sys.stderr)
         return 1
     except PermissionError as error:

@@ -30,8 +30,8 @@ def _load_file(con, path: Path, table: str) -> int:
     if missing:
         raise BadFolder(f"{path.name} is missing columns: {', '.join(sorted(missing))}")
 
-    lines, windows_ends = _count_lines(path)
-    if 0 < windows_ends < lines:  # mixed line endings make DuckDB stop, so read a tidy temporary copy
+    lines, mixed_ends = _count_lines(path)
+    if mixed_ends:  # these make DuckDB stop, so read a tidy temporary copy
         with tempfile.TemporaryDirectory() as tmp:
             tidy = Path(tmp) / path.name
             with path.open("rb") as source, tidy.open("wb") as target:
@@ -48,15 +48,15 @@ def _load_file(con, path: Path, table: str) -> int:
     return good + broken
 
 
-def _count_lines(path: Path) -> tuple[int, int]:
-    """Lines that hold text, and how many of them end the Windows way."""
-    lines = windows_ends = 0
+def _count_lines(path: Path) -> tuple[int, bool]:
+    """Lines that hold text, and whether Windows and Unix line ends are mixed. Blank lines count for the second."""
+    lines, ends = 0, set()
     with path.open("rb") as f:
         for line in f:
-            if line.strip():
-                lines += 1
-                windows_ends += line.endswith(b"\r\n")
-    return lines, windows_ends
+            lines += bool(line.strip())
+            if line.endswith(b"\n"):
+                ends.add(line.endswith(b"\r\n"))
+    return lines, len(ends) == 2
 
 
 def _read(con, path: Path, table: str, header: list[str]) -> None:

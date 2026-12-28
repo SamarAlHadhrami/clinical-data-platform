@@ -74,3 +74,15 @@ def test_same_input_gives_the_same_run_id(tmp_path):
     (tmp_path / "data" / "conditions.csv").open("a").write("\n")
     third = run(tmp_path / "data", tmp_path / "again", tmp_path / "private", TODAY, log=lambda *_: None)
     assert first["provenance"]["run_id"] != third["provenance"]["run_id"]
+
+
+@pytest.mark.parametrize("extra", [b"\n", b"\r\n", b"\n\r\n\n"])
+@pytest.mark.parametrize("table", ["patients", "conditions", "medications", "observations"])
+def test_blank_lines_and_mixed_line_ends(tmp_path, table, extra):
+    """A blank Unix line inside a Windows file once stopped the load on Linux."""
+    truth = make_sample(tmp_path / "data", 11, 150)
+    path = tmp_path / "data" / f"{table}.csv"
+    header, rest = path.read_bytes().split(b"\n", 1)
+    path.write_bytes(header + b"\n" + extra + rest + extra)
+    run(tmp_path / "data", tmp_path / "out", tmp_path / "private", TODAY, log=lambda *_: None)
+    assert answer(tmp_path) == truth.answer
